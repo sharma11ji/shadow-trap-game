@@ -68,7 +68,17 @@ export const PHYSICS = {
   transformCooldown: 14.0,
 };
 
-export const TITLE_BG_IMAGE = '/src/assets/images/title_bg_1797097892238.jpg';
+const ASSET_BASE_URL = (
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
+  '/'
+).replace(/\/?$/, '/');
+
+function resolvePublicAsset(relativePath: string): string {
+  return `${ASSET_BASE_URL}${relativePath.replace(/^\/+/, '')}`;
+}
+
+export const TITLE_BG_IMAGE = resolvePublicAsset('src/assets/images/title_bg_1797097892238.jpg');
 
 export const WORLDS: WorldTheme[] = [
   {
@@ -84,7 +94,7 @@ export const WORLDS: WorldTheme[] = [
     worldRelic: 'Awakening Crest',
     levelStart: 1,
     levelEnd: 10,
-    bgImage: '/src/assets/images/world_forest_bg_1797097891412.jpg',
+    bgImage: resolvePublicAsset('src/assets/images/world_forest_bg_1797097891412.jpg'),
     skyTop: '#08131A',
     skyBottom: '#122830',
     fogColor: 'rgba(18, 46, 52, 0.38)',
@@ -113,7 +123,7 @@ export const WORLDS: WorldTheme[] = [
     worldRelic: 'Mirage Lens',
     levelStart: 11,
     levelEnd: 20,
-    bgImage: '/src/assets/images/world_city_bg_1797097893745.jpg',
+    bgImage: resolvePublicAsset('src/assets/images/world_city_bg_1797097893745.jpg'),
     skyTop: '#121824',
     skyBottom: '#2B3242',
     fogColor: 'rgba(34, 41, 56, 0.42)',
@@ -142,7 +152,7 @@ export const WORLDS: WorldTheme[] = [
     worldRelic: 'Hunter Sigil',
     levelStart: 21,
     levelEnd: 30,
-    bgImage: '/src/assets/images/world_underground_bg_1797097893211.jpg',
+    bgImage: resolvePublicAsset('src/assets/images/world_underground_bg_1797097893211.jpg'),
     skyTop: '#0E0D14',
     skyBottom: '#1C1B26',
     fogColor: 'rgba(22, 24, 34, 0.45)',
@@ -171,7 +181,7 @@ export const WORLDS: WorldTheme[] = [
     worldRelic: 'Nightmare Crown',
     levelStart: 31,
     levelEnd: 40,
-    bgImage: '/src/assets/images/world_castle_bg_1797097894444.jpg',
+    bgImage: resolvePublicAsset('src/assets/images/world_castle_bg_1797097894444.jpg'),
     skyTop: '#120E19',
     skyBottom: '#241B30',
     fogColor: 'rgba(34, 24, 46, 0.43)',
@@ -200,7 +210,7 @@ export const WORLDS: WorldTheme[] = [
     worldRelic: 'Eclipse Mantle',
     levelStart: 41,
     levelEnd: 50,
-    bgImage: '/src/assets/images/world_shadow_bg_1797097896093.jpg',
+    bgImage: resolvePublicAsset('src/assets/images/world_shadow_bg_1797097896093.jpg'),
     skyTop: '#09060E',
     skyBottom: '#1F112B',
     fogColor: 'rgba(38, 16, 48, 0.42)',
