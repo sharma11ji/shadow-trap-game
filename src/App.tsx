@@ -1,0 +1,2117 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AchievementsModal } from './components/AchievementsModal';
+import { AppUpdateOverlay } from './components/AppUpdateOverlay';
+import { CommunityLevelsModal } from './components/CommunityLevelsModal';
+import { DailyChallengeModal } from './components/DailyChallengeModal';
+import { EndlessSurvivalModal } from './components/EndlessSurvivalModal';
+import { GameCanvas, type TouchInputBridge } from './components/GameCanvas';
+import { GameModals, OpenWorldPauseModal } from './components/GameModals';
+import { GameModesModal } from './components/GameModesModal';
+import { HudOverlay } from './components/HudOverlay';
+import { LevelEditorModal } from './components/LevelEditorModal';
+import { LevelSelectModal } from './components/LevelSelectModal';
+import { MultiplayerHudOverlay } from './components/MultiplayerHudOverlay';
+import {
+  OnlineHubModal,
+  type CloudConflictPayload,
+  type OnlineHubTab,
+} from './components/OnlineHubModal';
+import { ProfileModal } from './components/ProfileModal';
+import { SaveProgressModal } from './components/SaveProgressModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ShopModal } from './components/ShopModal';
+import { StoryDialogueOverlay } from './components/StoryDialogueOverlay';
+import { InventoryCraftingModal } from './components/InventoryCraftingModal';
+import { NpcDialogueModal } from './components/NpcDialogueModal';
+import { OpenWorldCanvas, type OpenWorldCanvasHandle } from './components/OpenWorldCanvas';
+import { OpenWorldHud } from './components/OpenWorldHud';
+import { StoryEndingModal } from './components/StoryEndingModal';
+import { WorldMapModal } from './components/WorldMapModal';
+import { TitleScreen } from './components/TitleScreen';
+import { soundEngine } from './game/audio';
+import { createDefaultOpenWorldSave } from './game/openWorldSystems';
+import type { EndingId, NpcDef, OpenWorldHudSnapshot } from './game/openWorldTypes';
+import { evaluateCloudConflict, mergeSaveData } from './game/cloudSync';
+import { PHYSICS, SKIN_BY_ID, TOTAL_LEVELS, WORLD_BY_ID } from './game/constants';
+import {
+  buildBossRaidLevel,
+  buildPvpArenaLevel,
+  compileCustomLevelToLevelDef,
+  loadLocalCustomLevels,
+  saveLocalCustomLevels,
+} from './game/customLevels';
+import { buildDailyChallengeLevel } from './game/daily';
+import { buildEndlessSurvivalInitialLevel } from './game/endlessSurvival';
+import { buildSurvivalArenaLevel, getLevel } from './game/levels';
+import { buildSpecialChallengeLevel } from './game/specialChallenges';
+import type {
+  ChatMessage,
+  CommunityLevelRecord,
+  CustomLevelDraft,
+  MultiplayerRoomState,
+  PlayerAccountProfile,
+  RoomInviteRecord,
+} from './game/onlineTypes';
+import {
+  awardRunResources,
+  claimAchievementReward,
+  claimSecretMissionReward,
+  createDefaultSave,
+  isSecretBossUnlocked,
+  loadSaveData,
+  markStoryChapterSeen,
+  persistSaveData,
+  purchaseOrEquipSkin,
+  purchaseOrEquipWeapon,
+  purchaseSkillNode,
+  purchaseUpgrade,
+  recordDailyChallengeCompletion,
+  recordEndlessSurvivalRun,
+  recordLevelVictory,
+  recordShadowChallengeCompletion,
+  recordSurvivalRun,
+  recordTimeAttackClear,
+  toggleNewGamePlusMode,
+  unlockOrEquipAbility,
+  upgradeWeapon,
+} from './game/storage';
+import type {
+  AbilityId,
+  DailyChallengeDef,
+  GameMode,
+  GamePhase,
+  HudSnapshot,
+  LevelDef,
+  RunSnapshot,
+  RunStatsDelta,
+  SaveData,
+  ShadowChallengeDef,
+  SimulationConfig,
+  SkillNodeId,
+  SkinId,
+  SpecialChallengeDef,
+  StoryChapterDef,
+  UpgradeKey,
+  WeaponId,
+  WorldId,
+} from './game/types';
+import { SECRET_BOSS_DIALOGUE, SECRET_BOSS_LEVEL, STORY_CHAPTERS } from './game/v3data';
+import {
+  fetchCloudSaveFromFirestore,
+  syncPublicPlayerProfileToFirestore,
+  uploadCloudSaveToFirestore,
+} from './services/cloudService';
+import {
+  signInWithGoogleAccount,
+  signOutFirebaseAccount,
+  subscribeFirebaseAuth,
+} from './services/firebase';
+import { onlineClient, type WsConnectionStatus } from './services/onlineClient';
+import { appUpdateService } from './services/appUpdateService';
+import type { AppUpdateSnapshot } from './services/appUpdateTypes';
+
+function getAutostartConfig(): {
+  autostart: boolean;
+  level: number | null;
+  mode: GameMode;
+  openWorld: boolean;
+  dungeonId: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return { autostart: false, level: null, mode: 'campaign', openWorld: false, dungeonId: null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const autostart = params.get('autostart') === '1';
+  const rawLevel = Number(params.get('level'));
+  const level =
+    Number.isFinite(rawLevel) && rawLevel >= 1 && rawLevel <= SECRET_BOSS_LEVEL
+      ? Math.floor(rawLevel)
+      : null;
+  const rawMode = params.get('mode');
+  const openWorld = rawMode === 'open_world';
+  const dungeonId = params.get('dungeon');
+  const mode: GameMode =
+    rawMode === 'survival' ||
+    rawMode === 'endless_survival' ||
+    rawMode === 'time_attack' ||
+    rawMode === 'shadow_challenge'
+      ? rawMode
+      : 'campaign';
+  return { autostart, level, mode, openWorld, dungeonId };
+}
+
+function getInitialHud(
+  levelNumber: number,
+  save: SaveData,
+  gameMode: GameMode = 'campaign',
+  survivalWorld: WorldId = 'forest',
+  dailyChallenge: DailyChallengeDef | null = null,
+  shadowChallenge: ShadowChallengeDef | null = null,
+): HudSnapshot {
+  const lvl =
+    gameMode === 'endless_survival'
+      ? buildEndlessSurvivalInitialLevel(1, survivalWorld)
+      : gameMode === 'survival'
+        ? buildSurvivalArenaLevel(survivalWorld)
+        : dailyChallenge?.isFeaturedDaily
+          ? buildDailyChallengeLevel(dailyChallenge)
+          : getLevel(levelNumber);
+  const world = WORLD_BY_ID[lvl.worldId];
+  const skin = SKIN_BY_ID[save.selectedSkin];
+  let maxHearts =
+    shadowChallenge?.restriction === 'glass_cannon'
+      ? 1
+      : 3 + skin.perk.extraHearts + save.upgrades.vitality_core;
+  if (dailyChallenge?.maxLives && dailyChallenge.maxLives > 0) {
+    maxHearts = Math.min(maxHearts, dailyChallenge.maxLives);
+  }
+  const dashMaxCooldown = Math.max(
+    0.65,
+    PHYSICS.dashBaseCooldown - save.upgrades.dash_mastery * 0.22,
+  );
+  const specialUnlocked =
+    shadowChallenge?.restriction !== 'no_specials' &&
+    shadowChallenge?.restriction !== 'melee_trial' &&
+    save.unlockedAbilities.includes(save.equippedSpecial);
+  const specialMaxCooldown =
+    save.equippedSpecial === 'shadow_shield'
+      ? Math.max(4.5, 8.5 - save.upgrades.shield_fortitude * 0.9)
+      : save.equippedSpecial === 'invisibility'
+        ? Math.max(5.5, 10.0 - save.upgrades.phantom_veil * 1.0)
+        : Math.max(6.5, 11.5 - save.upgrades.chrono_warp * 1.0);
+  const canDoubleJump =
+    shadowChallenge?.restriction !== 'no_double_jump' &&
+    save.unlockedAbilities.includes('double_jump');
+
+  return {
+    gameMode,
+    levelNumber: lvl.number,
+    levelTitle: lvl.title,
+    worldId: lvl.worldId,
+    worldName: world.name,
+    weather: lvl.weather ?? 'clear',
+    hearts: maxHearts,
+    maxHearts,
+    keysCollected: 0,
+    totalKeys: lvl.keys.length,
+    coinsCollected: 0,
+    totalCoins: lvl.coins.length,
+    gemsCollected: 0,
+    totalGems: lvl.gems?.length ?? 0,
+    shadowActive: false,
+    shadowCountdown: Math.max(
+      1.1,
+      lvl.shadowDelay +
+        skin.perk.shadowDelayBonus -
+        (dailyChallenge?.modifier === 'swift_shadow' ? 0.5 : 0) -
+        (shadowChallenge?.restriction === 'swift_shadow' ? 0.8 : 0),
+    ),
+    shadowDistance: 999,
+    checkpointReached: false,
+    gateUnlocked:
+      lvl.keys.length === 0 && !lvl.boss && gameMode !== 'survival' && gameMode !== 'endless_survival',
+    elapsedTime: 0,
+    timeLimitSec:
+      gameMode === 'time_attack'
+        ? (lvl.parTimeSec ?? 55) * 1.6
+        : shadowChallenge
+          ? shadowChallenge.timeLimitSec
+          : dailyChallenge?.maxTimeSec
+            ? dailyChallenge.maxTimeSec
+            : null,
+    survivalWave: gameMode === 'survival' ? 1 : 0,
+    survivalEnemiesLeft: gameMode === 'survival' ? lvl.enemies.length : 0,
+    weaponId: save.equippedWeapon,
+    comboCount: 0,
+    chargeRatio: 0,
+    shadowEnergy: 0,
+    transformed: false,
+    transformTimer: 0,
+    transformCooldown: 0,
+    ghostDeltaSec: null,
+    airJumpsLeft: canDoubleJump ? 1 : 0,
+    canDoubleJump,
+    canDash: save.unlockedAbilities.includes('shadow_dash'),
+    dashCooldown: 0,
+    dashMaxCooldown,
+    equippedSpecial: save.equippedSpecial,
+    specialUnlocked,
+    specialCooldown: 0,
+    specialMaxCooldown,
+    shieldCharges: 0,
+    invisActive: false,
+    timeSlowActive: false,
+    bossName: lvl.boss ? lvl.boss.name : null,
+    bossTitle: lvl.boss ? lvl.boss.title : null,
+    bossIntroTimer: 0,
+    bossPhaseBannerTimer: 0,
+    bossHp: lvl.boss ? lvl.boss.maxHp : 0,
+    bossMaxHp: lvl.boss ? lvl.boss.maxHp : 0,
+    bossPhase: 1,
+    bossVulnerable: false,
+    bossCritWindow: false,
+    dailyTitle: dailyChallenge ? dailyChallenge.title : null,
+    challengeTitle: shadowChallenge ? shadowChallenge.title : null,
+    combatIntensity: 0,
+    endlessScore: gameMode === 'endless_survival' ? 0 : undefined,
+    endlessDistanceM: gameMode === 'endless_survival' ? 0 : undefined,
+    endlessSpeedScale: gameMode === 'endless_survival' ? 1 : undefined,
+    endlessBestScore: gameMode === 'endless_survival' ? (save.endlessBestScore ?? 0) : undefined,
+  };
+}
+
+export default function App() {
+  const bootConfig = getAutostartConfig();
+  const [save, setSave] = useState<SaveData>(() => loadSaveData());
+  const [phase, setPhase] = useState<GamePhase>(() =>
+    bootConfig.autostart && !bootConfig.openWorld ? 'playing' : 'title',
+  );
+  const [gameMode, setGameMode] = useState<GameMode>(() => bootConfig.mode);
+  const [survivalWorld, setSurvivalWorld] = useState<WorldId>('forest');
+  const [levelNumber, setLevelNumber] = useState<number>(() => {
+    const initial = loadSaveData();
+    if (bootConfig.autostart) return bootConfig.level ?? 1;
+    return initial.unlockedLevel;
+  });
+  const [activeDailyChallenge, setActiveDailyChallenge] = useState<DailyChallengeDef | null>(null);
+  const [activeShadowChallenge, setActiveShadowChallenge] = useState<ShadowChallengeDef | null>(null);
+  const [activeSpecialTrial, setActiveSpecialTrial] = useState<SpecialChallengeDef | null>(null);
+  const [activeDialogue, setActiveDialogue] = useState<StoryChapterDef | null>(null);
+  const [runNonce, setRunNonce] = useState(1);
+  const [hud, setHud] = useState<HudSnapshot>(() => {
+    const initial = loadSaveData();
+    const startLvl = bootConfig.autostart ? bootConfig.level ?? 1 : initial.unlockedLevel;
+    return getInitialHud(startLvl, initial, bootConfig.mode, 'forest', null, null);
+  });
+  const [runSnapshot, setRunSnapshot] = useState<RunSnapshot | null>(null);
+
+  // Modals (Unified minimalist UI)
+  const [showLevelsModal, setShowLevelsModal] = useState(false);
+  const [showShopModal, setShowShopModal] = useState(false);
+  const [showModesModal, setShowModesModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showDailyModal, setShowDailyModal] = useState(false);
+  const [showEndlessModal, setShowEndlessModal] = useState(false);
+  const [showAchievementsModal, setShowAchievementsModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showOnlineHub, setShowOnlineHub] = useState(false);
+  const [onlineHubTab, setOnlineHubTab] = useState<OnlineHubTab>('rooms');
+  const [showLevelEditor, setShowLevelEditor] = useState(false);
+  const [showCommunityModal, setShowCommunityModal] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [appUpdateSnapshot, setAppUpdateSnapshot] = useState<AppUpdateSnapshot>(() =>
+    appUpdateService.getSnapshot(),
+  );
+
+  // SHADOW TRAP 5.0 Open World Adventure State
+  const [openWorldActive, setOpenWorldActive] = useState<boolean>(
+    () => bootConfig.autostart && bootConfig.openWorld,
+  );
+  const [openWorldInitialDungeon, setOpenWorldInitialDungeon] = useState<string | null>(
+    () => bootConfig.dungeonId,
+  );
+  const [openWorldHud, setOpenWorldHud] = useState<OpenWorldHudSnapshot | null>(null);
+  const [showOpenWorldPause, setShowOpenWorldPause] = useState(false);
+  const [showWorldMap, setShowWorldMap] = useState(false);
+  const [showInventoryModal, setShowInventoryModal] = useState(false);
+  const [inventoryInitialTab, setInventoryInitialTab] = useState<
+    'inventory' | 'crafting' | 'mounts' | 'quests'
+  >('inventory');
+  const [activeNpc, setActiveNpc] = useState<NpcDef | null>(null);
+  const [activeEndingId, setActiveEndingId] = useState<EndingId | null>(null);
+  const openWorldHandleRef = useRef<OpenWorldCanvasHandle | null>(null);
+
+  // SHADOW TRAP 4.0 Online, Cloud Save, Custom Level & Multiplayer State
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
+  const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('offline');
+  const [onlineCount, setOnlineCount] = useState(0);
+  const [account, setAccount] = useState<PlayerAccountProfile | null>(null);
+  const [firebaseEmail, setFirebaseEmail] = useState<string | null>(null);
+  const [multiplayerRoom, setMultiplayerRoom] = useState<MultiplayerRoomState | null>(null);
+  const [roomError, setRoomError] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [incomingInvites, setIncomingInvites] = useState<RoomInviteRecord[]>([]);
+  const [mutedUids, setMutedUids] = useState<string[]>([]);
+  const [blockedUids, setBlockedUids] = useState<string[]>([]);
+  const [cloudConflict, setCloudConflict] = useState<CloudConflictPayload | null>(null);
+  const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
+  const [cloudSyncMessage, setCloudSyncMessage] = useState<string | null>(null);
+  const [customLevelDef, setCustomLevelDef] = useState<LevelDef | null>(null);
+  const [editorReturnDraft, setEditorReturnDraft] = useState<CustomLevelDraft | null>(null);
+
+  const playtestDraftRef = useRef<CustomLevelDraft | null>(null);
+  const communityCustomLevelsRef = useRef<Map<string, CommunityLevelRecord>>(new Map());
+  const creditedMatchesRef = useRef<Set<string>>(new Set());
+  const saveRef = useRef<SaveData>(save);
+  saveRef.current = save;
+  const accountRef = useRef<PlayerAccountProfile | null>(account);
+  accountRef.current = account;
+  const prevRoomStatusRef = useRef<string | null>(null);
+
+  const touchBridgeRef = useRef<TouchInputBridge>({
+    left: false,
+    right: false,
+    down: false,
+    jumpHeld: false,
+    jumpQueued: false,
+    jumpReleaseQueued: false,
+    dashQueued: false,
+    specialQueued: false,
+    cycleSpecialQueued: false,
+    attackHeld: false,
+    attackQueued: false,
+    attackReleaseQueued: false,
+    heavyQueued: false,
+    transformQueued: false,
+  });
+
+  // Detect touch / coarse-pointer or compact mobile viewport (including mobile landscape 844x390)
+  useEffect(() => {
+    const checkTouch = () => {
+      const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+      const small = window.innerWidth <= 900 || window.innerHeight <= 460;
+      setIsMobileViewport(coarse || small);
+    };
+    checkTouch();
+    window.addEventListener('resize', checkTouch);
+    return () => window.removeEventListener('resize', checkTouch);
+  }, []);
+
+  const showTouchControls =
+    save.touchControlsMode === 'on'
+      ? true
+      : save.touchControlsMode === 'off'
+        ? false
+        : isMobileViewport;
+
+  const activeGhostReplay = useMemo(() => {
+    if (!save.ghostReplayEnabled) return null;
+    if (gameMode === 'survival' || gameMode === 'endless_survival') return null;
+    if (activeDailyChallenge?.isFeaturedDaily) return null;
+    return save.ghostReplays[levelNumber] ?? null;
+  }, [save.ghostReplayEnabled, save.ghostReplays, gameMode, levelNumber, activeDailyChallenge]);
+
+  const simConfig: SimulationConfig = useMemo(
+    () => ({
+      skinId: save.selectedSkin,
+      weaponId: save.equippedWeapon,
+      weaponLevel: save.weaponLevels[save.equippedWeapon] ?? 1,
+      unlockedAbilities: save.unlockedAbilities,
+      equippedSpecial: save.equippedSpecial,
+      upgrades: save.upgrades,
+      skillTree: save.skillTree,
+      reducedShake: save.reducedShake,
+      graphicsQuality: save.graphicsQuality,
+      gameMode,
+      dailyChallenge: activeDailyChallenge,
+      shadowChallenge: activeShadowChallenge,
+      ghostReplay: activeGhostReplay,
+      ngPlusLevel:
+        gameMode === 'campaign' && save.ngPlusActive ? Math.max(1, save.ngPlusCycle ?? 1) : 0,
+    }),
+    [
+      save.selectedSkin,
+      save.equippedWeapon,
+      save.weaponLevels,
+      save.unlockedAbilities,
+      save.equippedSpecial,
+      save.upgrades,
+      save.skillTree,
+      save.reducedShake,
+      save.graphicsQuality,
+      save.ngPlusActive,
+      save.ngPlusCycle,
+      gameMode,
+      activeDailyChallenge,
+      activeShadowChallenge,
+      activeGhostReplay,
+    ],
+  );
+
+  // Sync audio settings & persist save changes
+  useEffect(() => {
+    soundEngine.setSettings(
+      save.soundEnabled,
+      save.musicEnabled,
+      save.sfxVolume,
+      save.musicVolume,
+    );
+    persistSaveData(save);
+  }, [save]);
+
+  // Mirror state machine to document.body.dataset.state & control BGM lifecycle
+  useEffect(() => {
+    const mappedState = phase === 'victory' ? 'gameover' : phase;
+    document.body.dataset.state = mappedState;
+    document.body.dataset.outcome = phase;
+
+    if (phase === 'playing') {
+      const lvl = customLevelDef
+        ? customLevelDef
+        : gameMode === 'endless_survival'
+          ? buildEndlessSurvivalInitialLevel(1, survivalWorld)
+          : gameMode === 'survival'
+            ? buildSurvivalArenaLevel(survivalWorld)
+            : activeDailyChallenge?.isFeaturedDaily
+              ? buildDailyChallengeLevel(activeDailyChallenge)
+              : getLevel(levelNumber);
+      const isBossMusic =
+        Boolean(lvl.boss) ||
+        gameMode === 'survival' ||
+        gameMode === 'endless_survival' ||
+        Boolean(lvl.specialChallengeId?.startsWith('boss_'));
+      soundEngine.startMusic(lvl.worldId, isBossMusic);
+    } else if (phase === 'paused') {
+      soundEngine.pauseMusic();
+    } else {
+      soundEngine.stopMusic();
+    }
+  }, [phase, levelNumber, gameMode, survivalWorld, customLevelDef, activeDailyChallenge]);
+
+  // Track browser online / offline status
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      appUpdateService.checkForUpdate('resume');
+    };
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Official Google Play In-App Updates lifecycle & pre-install save protection
+  useEffect(() => {
+    const unsubSnapshot = appUpdateService.subscribe((next) => {
+      setAppUpdateSnapshot(next);
+      if (next.requiresImmediateAction) {
+        setPhase((prev) => (prev === 'playing' ? 'paused' : prev));
+      }
+    });
+    const unsubFlush = appUpdateService.registerBeforeInstallSaveFlush(async () => {
+      persistSaveData(saveRef.current);
+      if (accountRef.current && navigator.onLine) {
+        await uploadCloudSaveToFirestore(saveRef.current);
+      }
+    });
+    appUpdateService.start();
+    return () => {
+      unsubFlush();
+      unsubSnapshot();
+      appUpdateService.stop();
+    };
+  }, []);
+
+  // Conflict-safe Cloud Save check (NEVER silently overwrites a newer local save)
+  const checkAndSyncCloudSave = useCallback(async (quiet = false) => {
+    setCloudSyncBusy(true);
+    if (!quiet) setCloudSyncMessage(null);
+    try {
+      const cloudRes = await fetchCloudSaveFromFirestore();
+      const localNow = saveRef.current;
+      const decision = evaluateCloudConflict(localNow, cloudRes ? cloudRes.save : null);
+      if (decision === 'in_sync') {
+        setCloudConflict(null);
+        if (!quiet) setCloudSyncMessage('Cloud Save is up to date with this device.');
+      } else if (decision === 'push_local') {
+        await uploadCloudSaveToFirestore(localNow);
+        setCloudConflict(null);
+        setCloudSyncMessage('Synced latest local progress to Cloud Save.');
+      } else if (decision === 'pull_cloud' && cloudRes) {
+        persistSaveData(cloudRes.save);
+        setSave(cloudRes.save);
+        setCloudConflict(null);
+        setCloudSyncMessage(`Restored Cloud Save from ${cloudRes.deviceLabel}.`);
+      } else if (cloudRes) {
+        setCloudConflict({
+          cloudSave: cloudRes.save,
+          deviceLabel: cloudRes.deviceLabel,
+          clientUpdatedAt: cloudRes.clientUpdatedAt,
+        });
+        setCloudSyncMessage('Cloud Save differs from local save — choose how to resolve below.');
+      }
+    } catch (err) {
+      if (!quiet) {
+        setCloudSyncMessage(err instanceof Error ? err.message : 'Cloud sync unavailable right now.');
+      }
+    } finally {
+      setCloudSyncBusy(false);
+    }
+  }, []);
+
+  // Subscribe to Firebase Authentication state (Google Sign-In)
+  useEffect(() => {
+    return subscribeFirebaseAuth(async (user) => {
+      if (!user) {
+        setFirebaseEmail(null);
+        return;
+      }
+      setFirebaseEmail(user.email || null);
+      try {
+        const idToken = await user.getIdToken();
+        const profile = await onlineClient.authenticateWithFirebase(idToken, {
+          username: user.displayName || undefined,
+          skinId: saveRef.current.selectedSkin,
+          weaponId: saveRef.current.equippedWeapon,
+        });
+        void syncPublicPlayerProfileToFirestore(profile).catch(() => {});
+        if (user.emailVerified) {
+          void checkAndSyncCloudSave(true);
+        }
+      } catch {
+        // Offline or server unavailable; local save continues smoothly
+      }
+    });
+  }, [checkAndSyncCloudSave]);
+
+  const blurActiveButton = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
+
+  const closeAllSubModals = useCallback(() => {
+    setShowLevelsModal(false);
+    setShowShopModal(false);
+    setShowModesModal(false);
+    setShowProfileModal(false);
+    setShowDailyModal(false);
+    setShowEndlessModal(false);
+    setShowAchievementsModal(false);
+    setShowSettingsModal(false);
+    setShowSaveModal(false);
+    setShowOnlineHub(false);
+    setShowLevelEditor(false);
+    setShowCommunityModal(false);
+  }, []);
+
+  // Launch an active multiplayer match into GameCanvas
+  const enterMultiplayerMatch = useCallback(
+    async (roomState: MultiplayerRoomState) => {
+      soundEngine.unlock();
+      blurActiveButton();
+      closeAllSubModals();
+      setActiveDialogue(null);
+      setActiveDailyChallenge(null);
+      setActiveShadowChallenge(null);
+      setRunSnapshot(null);
+      setGameMode('campaign');
+
+      if (roomState.mode === 'open_world_coop' || roomState.mode === 'dungeon_coop') {
+        setCustomLevelDef(null);
+        setOpenWorldInitialDungeon(
+          roomState.mode === 'dungeon_coop' ? 'dungeon_df_rootbound' : null,
+        );
+        setOpenWorldActive(true);
+        document.body.dataset.state = 'open_world';
+        setPhase('title');
+        return;
+      }
+
+      let resolvedCustom: LevelDef | null = null;
+      let targetLevelNum = roomState.levelNumber || 1;
+      if (roomState.mode === 'pvp_1v1' || roomState.mode === 'pvp_2v2') {
+        resolvedCustom = buildPvpArenaLevel(roomState.pvpArenaId);
+        targetLevelNum = resolvedCustom.number;
+      } else if (roomState.mode === 'boss_raid') {
+        resolvedCustom = buildBossRaidLevel(roomState.bossWorldIndex);
+        targetLevelNum = resolvedCustom.number;
+      } else if (roomState.mode === 'custom_coop' && roomState.customLevelId) {
+        let record = communityCustomLevelsRef.current.get(roomState.customLevelId);
+        if (!record) {
+          try {
+            const list = await onlineClient.fetchCommunityLevels();
+            for (const item of list) communityCustomLevelsRef.current.set(item.id, item);
+            record = communityCustomLevelsRef.current.get(roomState.customLevelId);
+          } catch {
+            // fallback to campaign level 1
+          }
+        }
+        if (record) {
+          resolvedCustom = compileCustomLevelToLevelDef(record);
+          targetLevelNum = resolvedCustom.number;
+        }
+      }
+
+      setOpenWorldActive(false);
+      setCustomLevelDef(resolvedCustom);
+      setLevelNumber(targetLevelNum);
+      setHud(getInitialHud(targetLevelNum, saveRef.current, 'campaign', 'forest', null, null));
+      setRunNonce((n) => n + 1);
+      document.body.dataset.state = 'playing';
+      setPhase('playing');
+    },
+    [closeAllSubModals],
+  );
+
+  // Subscribe to real-time WebSocket multiplayer, chat, and invites
+  useEffect(() => {
+    const unsubs = [
+      onlineClient.on('status', (st) => setWsStatus(st)),
+      onlineClient.on('profile', (prof) => setAccount(prof)),
+      onlineClient.on('onlineCount', (cnt) => setOnlineCount(cnt)),
+      onlineClient.on('roomError', (err) => setRoomError(err)),
+      onlineClient.on('chat', (msg) => {
+        setChatMessages((prev) => [...prev.slice(-99), msg]);
+      }),
+      onlineClient.on('chatHistory', ({ channel, messages }) => {
+        setChatMessages((prev) => {
+          const other = prev.filter((m) => m.channel !== channel);
+          return [...other, ...messages].slice(-120);
+        });
+      }),
+      onlineClient.on('roomInvite', (invite) => {
+        setIncomingInvites((prev) => {
+          if (prev.some((i) => i.roomCode === invite.roomCode && i.fromUid === invite.fromUid)) {
+            return prev;
+          }
+          return [invite, ...prev].slice(0, 8);
+        });
+      }),
+      onlineClient.on('roomStarted', (startedRoom) => {
+        setMultiplayerRoom(startedRoom);
+        prevRoomStatusRef.current = startedRoom.status;
+        void enterMultiplayerMatch(startedRoom);
+      }),
+      onlineClient.on('room', (nextRoom) => {
+        setMultiplayerRoom(nextRoom);
+        const prevStatus = prevRoomStatusRef.current;
+        prevRoomStatusRef.current = nextRoom?.status ?? null;
+
+        if (!nextRoom) {
+          return;
+        }
+
+        // If host returned room to lobby after a match, bring all players back to lobby UI
+        if (prevStatus === 'finished' && nextRoom.status === 'lobby') {
+          setCustomLevelDef(null);
+          setPhase('title');
+          setOnlineHubTab('rooms');
+          setShowOnlineHub(true);
+        }
+
+        // Credit authoritative match rewards once per finished match
+        if (nextRoom.status === 'finished' && accountRef.current) {
+          const matchKey = `${nextRoom.code}:${nextRoom.createdAt}:${nextRoom.finishReason ?? ''}`;
+          const myReward = nextRoom.rewardsByUid?.[accountRef.current.uid];
+          if (myReward && !creditedMatchesRef.current.has(matchKey)) {
+            creditedMatchesRef.current.add(matchKey);
+            setSave((prev) => ({
+              ...prev,
+              totalCoins: prev.totalCoins + myReward.coins,
+              totalGems: prev.totalGems + myReward.gems,
+              xp: prev.xp + myReward.xp,
+              lastSavedAt: new Date().toISOString(),
+            }));
+          }
+        }
+      }),
+    ];
+    return () => {
+      for (const u of unsubs) u();
+    };
+  }, [enterMultiplayerMatch]);
+
+  const launchLevel = useCallback(
+    (
+      targetLevel: number,
+      options?: {
+        mode?: GameMode;
+        worldId?: WorldId;
+        dailyChallenge?: DailyChallengeDef | null;
+        shadowChallenge?: ShadowChallengeDef | null;
+        skipStory?: boolean;
+      },
+    ) => {
+      soundEngine.unlock();
+      blurActiveButton();
+      const mode = options?.mode ?? 'campaign';
+      const worldId = options?.worldId ?? 'forest';
+      const daily = options?.dailyChallenge ?? null;
+      const shadowCh = options?.shadowChallenge ?? null;
+      const clamped =
+        targetLevel === SECRET_BOSS_LEVEL || targetLevel === 90 || targetLevel === 98
+          ? targetLevel
+          : Math.max(1, Math.min(TOTAL_LEVELS, targetLevel));
+
+      closeAllSubModals();
+      playtestDraftRef.current = null;
+      setCustomLevelDef(null);
+      setActiveSpecialTrial(null);
+      setRunSnapshot(null);
+      setGameMode(mode);
+      setSurvivalWorld(worldId);
+      setActiveDailyChallenge(daily);
+      setActiveShadowChallenge(shadowCh);
+      setLevelNumber(clamped);
+      setHud(getInitialHud(clamped, save, mode, worldId, daily, shadowCh));
+      setRunNonce((n) => n + 1);
+      document.body.dataset.state = 'playing';
+      setPhase('playing');
+
+      // Trigger Chapter Story Dialogue automatically once on campaign chapter openings & Secret Boss
+      if (!options?.skipStory && mode === 'campaign' && !daily) {
+        const chapter =
+          clamped === SECRET_BOSS_LEVEL
+            ? SECRET_BOSS_DIALOGUE
+            : STORY_CHAPTERS.find((c) => c.triggerLevel === clamped) ?? null;
+        if (chapter && !save.storyChaptersSeen.includes(chapter.chapterNumber)) {
+          setActiveDialogue(chapter);
+        } else {
+          setActiveDialogue(null);
+        }
+      } else {
+        setActiveDialogue(null);
+      }
+    },
+    [save, closeAllSubModals],
+  );
+
+  const handleStartFromTitle = useCallback(() => {
+    launchLevel(save.unlockedLevel, { mode: 'campaign' });
+  }, [launchLevel, save.unlockedLevel]);
+
+  const anyOverlayModalOpen =
+    showLevelsModal ||
+    showShopModal ||
+    showModesModal ||
+    showProfileModal ||
+    showDailyModal ||
+    showEndlessModal ||
+    showAchievementsModal ||
+    showSettingsModal ||
+    showSaveModal ||
+    showOnlineHub ||
+    showLevelEditor ||
+    showCommunityModal ||
+    Boolean(activeDialogue);
+
+  const handleEnterOpenWorld = useCallback(() => {
+    soundEngine.unlock();
+    blurActiveButton();
+    closeAllSubModals();
+    setShowOpenWorldPause(false);
+    setOpenWorldInitialDungeon(null);
+    setOpenWorldActive(true);
+    setPhase('title');
+    document.body.dataset.state = 'open_world';
+  }, [closeAllSubModals]);
+
+  const handleExitOpenWorld = useCallback(() => {
+    setOpenWorldActive(false);
+    setShowOpenWorldPause(false);
+    setShowWorldMap(false);
+    setShowInventoryModal(false);
+    setActiveNpc(null);
+    setActiveEndingId(null);
+    if (multiplayerRoom && (multiplayerRoom.mode === 'open_world_coop' || multiplayerRoom.mode === 'dungeon_coop')) {
+      onlineClient.leaveRoom();
+      setMultiplayerRoom(null);
+    }
+    soundEngine.stopMusic();
+    document.body.dataset.state = 'title';
+    setPhase('title');
+  }, [multiplayerRoom]);
+
+  // Escape key in Open World opens/closes pause menu (or dismisses open overlays)
+  useEffect(() => {
+    if (!openWorldActive) return;
+    const onOwKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape') return;
+      if (showSaveModal) {
+        setShowSaveModal(false);
+      } else if (showSettingsModal) {
+        setShowSettingsModal(false);
+      } else if (showWorldMap) {
+        setShowWorldMap(false);
+      } else if (showInventoryModal) {
+        setShowInventoryModal(false);
+      } else if (activeNpc) {
+        setActiveNpc(null);
+      } else if (!activeEndingId) {
+        setShowOpenWorldPause((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', onOwKey);
+    return () => window.removeEventListener('keydown', onOwKey);
+  }, [
+    openWorldActive,
+    showSaveModal,
+    showSettingsModal,
+    showWorldMap,
+    showInventoryModal,
+    activeNpc,
+    activeEndingId,
+  ]);
+
+  // Bind Enter / Space on Title screen to start immediately (unless a sub-modal or Open World is open)
+  useEffect(() => {
+    if (phase !== 'title' || openWorldActive || anyOverlayModalOpen) return;
+    const onTitleKey = (e: KeyboardEvent) => {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        handleStartFromTitle();
+      }
+    };
+    window.addEventListener('keydown', onTitleKey);
+    return () => window.removeEventListener('keydown', onTitleKey);
+  }, [phase, openWorldActive, anyOverlayModalOpen, handleStartFromTitle]);
+
+  const handleRunEnd = useCallback(
+    (snapshot: RunSnapshot, abilitiesUsed: number, statsDelta: RunStatsDelta) => {
+      // Custom Level Editor Playtest Completion -> mark playTested=true and return to editor!
+      if (playtestDraftRef.current) {
+        const draft = playtestDraftRef.current;
+        if (snapshot.outcome === 'victory') {
+          const verifiedDraft: CustomLevelDraft = {
+            ...draft,
+            playTested: true,
+            updatedAt: new Date().toISOString(),
+          };
+          const existing = loadLocalCustomLevels();
+          const idx = existing.findIndex((d) => d.id === verifiedDraft.id);
+          if (idx >= 0) existing[idx] = verifiedDraft;
+          else existing.unshift(verifiedDraft);
+          saveLocalCustomLevels(existing);
+          playtestDraftRef.current = null;
+          setEditorReturnDraft(verifiedDraft);
+          setCustomLevelDef(null);
+          setPhase('title');
+          setShowLevelEditor(true);
+          return;
+        }
+        setRunSnapshot(snapshot);
+        setPhase('gameover');
+        return;
+      }
+
+      // Solo Special Trial / Community Level run (do not overwrite campaign level progress)
+      if (customLevelDef && !multiplayerRoom) {
+        if (activeSpecialTrial && snapshot.outcome === 'victory') {
+          setSave((prev) => {
+            const scRes = recordShadowChallengeCompletion(
+              prev,
+              activeSpecialTrial.id,
+              activeSpecialTrial.rewardCoins,
+              activeSpecialTrial.rewardGems,
+            );
+            return scRes.nextSave;
+          });
+          setRunSnapshot({
+            ...snapshot,
+            shadowChallengeId: activeSpecialTrial.id,
+            shadowChallengeCompleted: true,
+          });
+          setPhase('victory');
+          return;
+        }
+        setRunSnapshot(snapshot);
+        setPhase(snapshot.outcome === 'victory' ? 'victory' : 'gameover');
+        return;
+      }
+
+      if (snapshot.gameMode === 'endless_survival') {
+        const res = recordEndlessSurvivalRun(saveRef.current, {
+          score: snapshot.endlessScore ?? 0,
+          distanceM: snapshot.endlessDistanceM ?? 0,
+          survivalTimeSec: snapshot.endlessSurvivalTimeSec ?? snapshot.clearTime,
+          coinsCollected: snapshot.coinsCollected,
+          gemsCollected: snapshot.gemsCollected,
+          runNonce,
+        });
+        saveRef.current = res.nextSave;
+        setSave(res.nextSave);
+        setRunSnapshot({
+          ...snapshot,
+          xpEarned: res.xpEarned,
+          leveledUpTo: res.leveledUpTo,
+          endlessPreviousBestScore: res.previousBestScore,
+          endlessPreviousBestDistance: res.previousBestDistance,
+          isNewPersonalRecord: res.isNewBestScore || res.isNewBestDistance,
+          survivalMilestonesEarned: res.milestonesEarned,
+          newlyUnlockedSkins: res.newlyUnlockedSkins,
+        });
+        setPhase('gameover');
+        return;
+      }
+
+      if (snapshot.gameMode === 'survival') {
+        let enriched: RunSnapshot = snapshot;
+        setSave((prev) => {
+          const res = recordSurvivalRun(
+            prev,
+            snapshot.survivalWaveReached,
+            snapshot.enemiesDefeated,
+            snapshot.coinsCollected,
+            snapshot.gemsCollected,
+            statsDelta,
+          );
+          enriched = {
+            ...snapshot,
+            xpEarned: res.xpEarned,
+            leveledUpTo: res.leveledUpTo,
+            newlyUnlockedWeapons: res.newlyUnlockedWeapons,
+          };
+          return res.nextSave;
+        });
+        if (onlineClient.isAuthenticated()) {
+          void onlineClient
+            .submitLeaderboardResult({
+              category: 'highest_survival',
+              survivalWave: snapshot.survivalWaveReached,
+              survivalKills: snapshot.enemiesDefeated,
+              runDurationSec: snapshot.clearTime,
+            })
+            .catch(() => {});
+        }
+        setRunSnapshot(enriched);
+        setPhase('gameover');
+        return;
+      }
+
+      // Featured Daily Challenge custom gauntlet completion (do not pollute campaign completedLevels[90])
+      if (snapshot.outcome === 'victory' && activeDailyChallenge?.isFeaturedDaily) {
+        const dailyRes = recordDailyChallengeCompletion(
+          saveRef.current,
+          activeDailyChallenge.id,
+          activeDailyChallenge.rewardCoins,
+          {
+            clearTimeSec: snapshot.clearTime,
+            dateKey: activeDailyChallenge.dateKey,
+            rewardGems: activeDailyChallenge.rewardGems ?? 3,
+            challengeTitle: activeDailyChallenge.title,
+            runNonce,
+          },
+        );
+        saveRef.current = dailyRes.nextSave;
+        setSave(dailyRes.nextSave);
+        setRunSnapshot({
+          ...snapshot,
+          dailyChallengeId: activeDailyChallenge.id,
+          dailyCompleted: true,
+          dailyRewardCoins: activeDailyChallenge.rewardCoins,
+          dailyRewardGems: activeDailyChallenge.rewardGems ?? 3,
+          dailyBestTimeSec: dailyRes.bestTimeSec,
+          newBestTime: dailyRes.newBestTime,
+          isNewPersonalRecord: dailyRes.newBestTime,
+          newlyUnlockedSkins: dailyRes.newlyUnlockedSkins,
+        });
+        setPhase('victory');
+        return;
+      }
+
+      if (snapshot.outcome === 'victory') {
+        let enriched: RunSnapshot = snapshot;
+        setSave((prev) => {
+          const res = recordLevelVictory(
+            prev,
+            snapshot.levelNumber,
+            snapshot.clearTime,
+            snapshot.coinsCollected,
+            snapshot.totalCoins,
+            snapshot.secretsFound > 0,
+            Boolean(snapshot.bossDefeatedName),
+            {
+              gemsCollected: snapshot.gemsCollected,
+              damageTaken: snapshot.damageTaken,
+              abilitiesUsed,
+              secretsFoundCount: snapshot.secretsFound,
+              statsDelta,
+              isSecretBoss: snapshot.isSecretBossVictory,
+            },
+          );
+          let next = res.nextSave;
+          let isNewBest = res.newBestTime;
+          let unlockedSkins: SkinId[] = [];
+          const unlockedWeapons = new Set<WeaponId>(res.newlyUnlockedWeapons);
+
+          if (snapshot.gameMode === 'time_attack') {
+            const taRes = recordTimeAttackClear(
+              next,
+              snapshot.levelNumber,
+              snapshot.clearTime,
+              snapshot.timeAttackMedal,
+              statsDelta.ghostSamples,
+            );
+            next = taRes.nextSave;
+            isNewBest = isNewBest || taRes.newBestTime;
+          }
+
+          if (snapshot.shadowChallengeId && snapshot.shadowChallengeCompleted && activeShadowChallenge) {
+            const scRes = recordShadowChallengeCompletion(
+              next,
+              snapshot.shadowChallengeId,
+              activeShadowChallenge.rewardCoins,
+              activeShadowChallenge.rewardGems,
+            );
+            next = scRes.nextSave;
+          }
+
+          if (snapshot.dailyChallengeId && snapshot.dailyCompleted) {
+            const dailyRes = recordDailyChallengeCompletion(
+              next,
+              snapshot.dailyChallengeId,
+              snapshot.dailyRewardCoins,
+              {
+                clearTimeSec: snapshot.clearTime,
+                dateKey: activeDailyChallenge?.dateKey,
+                rewardGems: activeDailyChallenge?.rewardGems,
+                challengeTitle: activeDailyChallenge?.title,
+                runNonce,
+              },
+            );
+            next = dailyRes.nextSave;
+            isNewBest = isNewBest || dailyRes.newBestTime;
+            unlockedSkins = dailyRes.newlyUnlockedSkins;
+          }
+
+          enriched = {
+            ...snapshot,
+            newlyUnlockedLevel: res.newlyUnlockedLevel,
+            stars: res.stars,
+            xpEarned: res.xpEarned,
+            leveledUpTo: res.leveledUpTo,
+            newlyUnlockedAbilities: res.newlyUnlockedAbilities,
+            newlyUnlockedWeapons: Array.from(unlockedWeapons),
+            newlyUnlockedSkins: unlockedSkins,
+            newBestTime: isNewBest,
+            isNewPersonalRecord: isNewBest,
+            worldCompletedReward: res.worldRewardEarned,
+          };
+
+          if (onlineClient.isAuthenticated()) {
+            void onlineClient
+              .submitLeaderboardResult({
+                category: 'fastest_level',
+                levelNumber: snapshot.levelNumber,
+                clearTimeSec: snapshot.clearTime,
+                runDurationSec: snapshot.clearTime,
+              })
+              .catch(() => {});
+            void onlineClient
+              .submitLeaderboardResult({
+                category: 'top_players',
+                xp: next.xp,
+                playerLevel: next.playerLevel,
+                runDurationSec: snapshot.clearTime,
+              })
+              .catch(() => {});
+            void onlineClient.reportGlobalEventProgress('seasonal_reward', 1).catch(() => {});
+            void onlineClient.reportGlobalEventProgress('community_competition', 1).catch(() => {});
+            if (snapshot.enemiesDefeated > 0) {
+              void onlineClient
+                .reportGlobalEventProgress('weekly_challenge', Math.min(20, snapshot.enemiesDefeated))
+                .catch(() => {});
+            }
+            if (snapshot.bossDefeatedName) {
+              void onlineClient.reportGlobalEventProgress('boss_event', 150).catch(() => {});
+            }
+          }
+
+          return next;
+        });
+        setRunSnapshot(enriched);
+        setPhase('victory');
+      } else {
+        setSave((prev) =>
+          awardRunResources(
+            prev,
+            snapshot.coinsCollected,
+            snapshot.gemsCollected,
+            abilitiesUsed,
+            statsDelta,
+          ),
+        );
+        setRunSnapshot(snapshot);
+        setPhase('gameover');
+      }
+    },
+    [activeDailyChallenge, activeShadowChallenge, activeSpecialTrial, customLevelDef, multiplayerRoom, runNonce],
+  );
+
+  const handlePauseToggle = useCallback(() => {
+    setPhase((prev) => (prev === 'playing' ? 'paused' : prev === 'paused' ? 'playing' : prev));
+  }, []);
+
+  const handleQuickRestart = useCallback(() => {
+    if (customLevelDef && !multiplayerRoom) {
+      setRunSnapshot(null);
+      setRunNonce((n) => n + 1);
+      setPhase('playing');
+      return;
+    }
+    launchLevel(levelNumber, {
+      mode: gameMode,
+      worldId: survivalWorld,
+      dailyChallenge: activeDailyChallenge,
+      shadowChallenge: activeShadowChallenge,
+      skipStory: true,
+    });
+  }, [
+    customLevelDef,
+    multiplayerRoom,
+    launchLevel,
+    levelNumber,
+    gameMode,
+    survivalWorld,
+    activeDailyChallenge,
+    activeShadowChallenge,
+  ]);
+
+  const handleNextLevel = useCallback(() => {
+    launchLevel(Math.min(TOTAL_LEVELS, levelNumber + 1), { mode: 'campaign' });
+  }, [launchLevel, levelNumber]);
+
+  // Zero-friction instant restart on Game Over (R / Space / Enter) and instant Next Level on Victory (Space / Enter)
+  useEffect(() => {
+    if (openWorldActive || multiplayerRoom || anyOverlayModalOpen) return;
+    if (phase !== 'gameover' && phase !== 'victory') return;
+    const onEndKey = (e: KeyboardEvent) => {
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+      if (phase === 'gameover' && (e.code === 'KeyR' || e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        soundEngine.playEvents([{ type: 'instant_restart', intensity: 1 }]);
+        handleQuickRestart();
+      } else if (phase === 'victory' && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        if (!customLevelDef && runSnapshot?.gameMode === 'campaign' && !runSnapshot?.isGrandVictory) {
+          handleNextLevel();
+        } else {
+          handleQuickRestart();
+        }
+      }
+    };
+    window.addEventListener('keydown', onEndKey);
+    return () => window.removeEventListener('keydown', onEndKey);
+  }, [
+    openWorldActive,
+    multiplayerRoom,
+    anyOverlayModalOpen,
+    phase,
+    runSnapshot,
+    handleQuickRestart,
+    handleNextLevel,
+  ]);
+
+  const handleReturnTitle = useCallback(() => {
+    if (multiplayerRoom) {
+      onlineClient.leaveRoom();
+      setMultiplayerRoom(null);
+    }
+    const returningDraft = playtestDraftRef.current;
+    playtestDraftRef.current = null;
+    closeAllSubModals();
+    setCustomLevelDef(null);
+    setActiveSpecialTrial(null);
+    setActiveDialogue(null);
+    setActiveDailyChallenge(null);
+    setActiveShadowChallenge(null);
+    setGameMode('campaign');
+    setRunSnapshot(null);
+    setPhase('title');
+    if (returningDraft) {
+      setEditorReturnDraft(returningDraft);
+      setShowLevelEditor(true);
+    }
+  }, [closeAllSubModals, multiplayerRoom]);
+
+  const handleToggleSound = useCallback(() => {
+    soundEngine.unlock();
+    setSave((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+  }, []);
+
+  const handleUpdateSettings = useCallback((patch: Partial<SaveData>) => {
+    soundEngine.unlock();
+    setSave((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleUnlockOrEquipAbility = useCallback((abilityId: AbilityId) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = unlockOrEquipAbility(prev, abilityId);
+      if (res.success) soundEngine.playEvents([{ type: 'key' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handlePurchaseUpgrade = useCallback((key: UpgradeKey) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = purchaseUpgrade(prev, key);
+      if (res.success) soundEngine.playEvents([{ type: 'gem' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handleBuyOrEquipWeapon = useCallback((weaponId: WeaponId) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = purchaseOrEquipWeapon(prev, weaponId);
+      if (res.success) soundEngine.playEvents([{ type: 'sword_swing' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handleUpgradeWeapon = useCallback((weaponId: WeaponId) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = upgradeWeapon(prev, weaponId);
+      if (res.success) soundEngine.playEvents([{ type: 'gem' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handlePurchaseSkillNode = useCallback((nodeId: SkillNodeId) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = purchaseSkillNode(prev, nodeId);
+      if (res.success) soundEngine.playEvents([{ type: 'key' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handleClaimAchievement = useCallback((achievementId: string) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = claimAchievementReward(prev, achievementId);
+      if (res.claimed) soundEngine.playEvents([{ type: 'victory' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handleClaimSecretMission = useCallback((missionId: string) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = claimSecretMissionReward(prev, missionId);
+      if (res.claimed) soundEngine.playEvents([{ type: 'victory' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handleSelectOrBuySkin = useCallback((skinId: SkinId) => {
+    soundEngine.unlock();
+    setSave((prev) => {
+      const res = purchaseOrEquipSkin(prev, skinId);
+      if (res.success) soundEngine.playEvents([{ type: 'coin' }]);
+      return res.nextSave;
+    });
+  }, []);
+
+  const handlePlayDailyChallenge = useCallback(
+    (challenge: DailyChallengeDef) => {
+      launchLevel(challenge.levelNumber, {
+        mode: 'campaign',
+        worldId: challenge.worldId ?? 'shadow',
+        dailyChallenge: challenge,
+        skipStory: true,
+      });
+    },
+    [launchLevel],
+  );
+
+  const handleStartEndlessSurvival = useCallback(() => {
+    launchLevel(98, { mode: 'endless_survival', worldId: 'shadow', skipStory: true });
+  }, [launchLevel]);
+
+  const handleStartSurvival = useCallback(
+    (worldId: WorldId) => {
+      launchLevel(1, { mode: 'survival', worldId, skipStory: true });
+    },
+    [launchLevel],
+  );
+
+  const handleStartTimeAttack = useCallback(
+    (lvl: number) => {
+      launchLevel(lvl, { mode: 'time_attack', skipStory: true });
+    },
+    [launchLevel],
+  );
+
+  const handleStartShadowChallenge = useCallback(
+    (challenge: ShadowChallengeDef) => {
+      launchLevel(challenge.levelNumber, {
+        mode: 'shadow_challenge',
+        shadowChallenge: challenge,
+        skipStory: true,
+      });
+    },
+    [launchLevel],
+  );
+
+  const handleStartSpecialChallenge = useCallback(
+    (challenge: SpecialChallengeDef) => {
+      soundEngine.unlock();
+      blurActiveButton();
+      closeAllSubModals();
+      playtestDraftRef.current = null;
+      const lvl = buildSpecialChallengeLevel(challenge.id);
+      setActiveDialogue(null);
+      setActiveDailyChallenge(null);
+      setActiveShadowChallenge(null);
+      setActiveSpecialTrial(challenge);
+      setCustomLevelDef(lvl);
+      setGameMode('campaign');
+      setLevelNumber(lvl.number);
+      setRunSnapshot(null);
+      setHud(getInitialHud(1, save, 'campaign', lvl.worldId, null, null));
+      setRunNonce((n) => n + 1);
+      document.body.dataset.state = 'playing';
+      setPhase('playing');
+    },
+    [closeAllSubModals, save],
+  );
+
+  const handleStartSecretBoss = useCallback(() => {
+    launchLevel(SECRET_BOSS_LEVEL, { mode: 'campaign' });
+  }, [launchLevel]);
+
+  const handleCompleteDialogue = useCallback(() => {
+    if (activeDialogue) {
+      const chNum = activeDialogue.chapterNumber;
+      setSave((prev) => markStoryChapterSeen(prev, chNum));
+    }
+    setActiveDialogue(null);
+  }, [activeDialogue]);
+
+  const handleManualSave = useCallback(() => {
+    setSave((prev) => {
+      const stamped = { ...prev, lastSavedAt: new Date().toISOString() };
+      persistSaveData(stamped);
+      return stamped;
+    });
+  }, []);
+
+  const handleImportSave = useCallback((imported: SaveData) => {
+    persistSaveData(imported);
+    setSave(imported);
+  }, []);
+
+  const handleResetProgress = useCallback(() => {
+    const fresh = createDefaultSave();
+    persistSaveData(fresh);
+    setSave(fresh);
+    setLevelNumber(1);
+    setGameMode('campaign');
+    setActiveDailyChallenge(null);
+    setActiveShadowChallenge(null);
+    setActiveDialogue(null);
+    setShowSaveModal(false);
+    setPhase('title');
+  }, []);
+
+  // v4.0 Online Auth, Cloud Save, Custom Levels & Community Handlers
+  const handleSignInGoogle = useCallback(async () => {
+    const user = await signInWithGoogleAccount();
+    setFirebaseEmail(user.email || null);
+    const idToken = await user.getIdToken();
+    const profile = await onlineClient.authenticateWithFirebase(idToken, {
+      username: user.displayName || undefined,
+      skinId: saveRef.current.selectedSkin,
+      weaponId: saveRef.current.equippedWeapon,
+    });
+    void syncPublicPlayerProfileToFirestore(profile).catch(() => {});
+    if (user.emailVerified) {
+      await checkAndSyncCloudSave(false);
+    }
+  }, [checkAndSyncCloudSave]);
+
+  const handleSignInGuest = useCallback(async (username: string) => {
+    const clean = username.trim() || 'ShadowRunner';
+    localStorage.setItem('shadow_trap_guest_name', clean);
+    let guestUid = localStorage.getItem('shadow_trap_guest_uid') || '';
+    if (!guestUid) {
+      guestUid = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      localStorage.setItem('shadow_trap_guest_uid', guestUid);
+    }
+    await onlineClient.authenticateAsGuest({
+      username: clean,
+      guestUid,
+      skinId: saveRef.current.selectedSkin,
+      weaponId: saveRef.current.equippedWeapon,
+    });
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    onlineClient.disconnect();
+    setMultiplayerRoom(null);
+    setCloudConflict(null);
+    setCloudSyncMessage(null);
+    try {
+      await signOutFirebaseAccount();
+    } catch {
+      // ignore if guest
+    }
+  }, []);
+
+  const handleUpdateUsername = useCallback(async (newName: string) => {
+    const updated = await onlineClient.updateProfile({ username: newName });
+    if (updated.emailVerified) {
+      void syncPublicPlayerProfileToFirestore(updated).catch(() => {});
+    }
+  }, []);
+
+  const handleManualCloudUpload = useCallback(async () => {
+    setCloudSyncBusy(true);
+    setCloudSyncMessage(null);
+    try {
+      const stamped = { ...saveRef.current, lastSavedAt: new Date().toISOString() };
+      persistSaveData(stamped);
+      setSave(stamped);
+      await uploadCloudSaveToFirestore(stamped);
+      setCloudConflict(null);
+      setCloudSyncMessage('Uploaded current device progress to Cloud Save.');
+    } catch (err) {
+      setCloudSyncMessage(err instanceof Error ? err.message : 'Cloud upload failed.');
+    } finally {
+      setCloudSyncBusy(false);
+    }
+  }, []);
+
+  const handleResolveCloudConflict = useCallback(
+    async (choice: 'merge' | 'keep_local' | 'use_cloud') => {
+      if (!cloudConflict) return;
+      setCloudSyncBusy(true);
+      try {
+        if (choice === 'merge') {
+          const merged = mergeSaveData(saveRef.current, cloudConflict.cloudSave);
+          persistSaveData(merged);
+          setSave(merged);
+          await uploadCloudSaveToFirestore(merged);
+          setCloudSyncMessage('Merged local and cloud saves and synced to Cloud.');
+        } else if (choice === 'keep_local') {
+          const stamped = { ...saveRef.current, lastSavedAt: new Date().toISOString() };
+          persistSaveData(stamped);
+          setSave(stamped);
+          await uploadCloudSaveToFirestore(stamped);
+          setCloudSyncMessage('Kept local save and updated Cloud Backup.');
+        } else {
+          persistSaveData(cloudConflict.cloudSave);
+          setSave(cloudConflict.cloudSave);
+          setCloudSyncMessage('Loaded Cloud Backup onto this device.');
+        }
+        setCloudConflict(null);
+      } catch (err) {
+        setCloudSyncMessage(err instanceof Error ? err.message : 'Conflict resolution failed.');
+      } finally {
+        setCloudSyncBusy(false);
+      }
+    },
+    [cloudConflict],
+  );
+
+  const handlePlaytestCustomLevel = useCallback(
+    (draft: CustomLevelDraft, compiled: LevelDef) => {
+      soundEngine.unlock();
+      blurActiveButton();
+      closeAllSubModals();
+      playtestDraftRef.current = draft;
+      setCustomLevelDef(compiled);
+      setGameMode('campaign');
+      setActiveDailyChallenge(null);
+      setActiveShadowChallenge(null);
+      setActiveDialogue(null);
+      setRunSnapshot(null);
+      setLevelNumber(compiled.number);
+      setHud(getInitialHud(1, saveRef.current, 'campaign', 'forest', null, null));
+      setRunNonce((n) => n + 1);
+      document.body.dataset.state = 'playing';
+      setPhase('playing');
+    },
+    [closeAllSubModals],
+  );
+
+  const handlePlayCommunityLevel = useCallback(
+    (compiled: LevelDef, record: CommunityLevelRecord) => {
+      communityCustomLevelsRef.current.set(record.id, record);
+      soundEngine.unlock();
+      blurActiveButton();
+      closeAllSubModals();
+      playtestDraftRef.current = null;
+      setCustomLevelDef(compiled);
+      setGameMode('campaign');
+      setActiveDailyChallenge(null);
+      setActiveShadowChallenge(null);
+      setActiveDialogue(null);
+      setRunSnapshot(null);
+      setLevelNumber(compiled.number);
+      setHud(getInitialHud(1, saveRef.current, 'campaign', 'forest', null, null));
+      setRunNonce((n) => n + 1);
+      document.body.dataset.state = 'playing';
+      setPhase('playing');
+    },
+    [closeAllSubModals],
+  );
+
+  const handleHostCommunityCoop = useCallback(
+    (record: CommunityLevelRecord) => {
+      communityCustomLevelsRef.current.set(record.id, record);
+      setShowCommunityModal(false);
+      setOnlineHubTab(accountRef.current ? 'rooms' : 'account');
+      setShowOnlineHub(true);
+      if (accountRef.current) {
+        onlineClient.createRoom({
+          name: `Co-op: ${record.title}`.slice(0, 32),
+          mode: 'custom_coop',
+          isPrivate: false,
+          maxPlayers: 4,
+          customLevelId: record.id,
+          skinId: saveRef.current.selectedSkin,
+          weaponId: saveRef.current.equippedWeapon,
+          weaponLevel: saveRef.current.weaponLevels[saveRef.current.equippedWeapon] ?? 1,
+        });
+      }
+    },
+    [],
+  );
+
+  const handleToggleMute = useCallback((uid: string) => {
+    setMutedUids((prev) => (prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]));
+  }, []);
+
+  const handleToggleBlock = useCallback((uid: string) => {
+    setBlockedUids((prev) => (prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]));
+  }, []);
+
+  const handleClaimEventReward = useCallback((coins: number, gems: number) => {
+    soundEngine.unlock();
+    soundEngine.playEvents([{ type: 'victory' }]);
+    setSave((prev) => ({
+      ...prev,
+      totalCoins: prev.totalCoins + coins,
+      totalGems: prev.totalGems + gems,
+      lastSavedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const currentLvl =
+    customLevelDef ??
+    (gameMode === 'endless_survival'
+      ? buildEndlessSurvivalInitialLevel(1, survivalWorld)
+      : gameMode === 'survival'
+        ? buildSurvivalArenaLevel(survivalWorld)
+        : activeDailyChallenge?.isFeaturedDaily
+          ? buildDailyChallengeLevel(activeDailyChallenge)
+          : getLevel(levelNumber));
+  const currentWorld = WORLD_BY_ID[currentLvl.worldId];
+
+  const remoteOpenWorldPlayers = useMemo(() => {
+    if (
+      !openWorldActive ||
+      !multiplayerRoom ||
+      (multiplayerRoom.mode !== 'open_world_coop' && multiplayerRoom.mode !== 'dungeon_coop')
+    ) {
+      return [];
+    }
+    return multiplayerRoom.players.filter((pl) => pl.uid !== account?.uid && pl.connected);
+  }, [openWorldActive, multiplayerRoom, account?.uid]);
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-[#09090F]">
+      {/* SHADOW TRAP 5.0: Open World Adventure Mode */}
+      {openWorldActive && (
+        <>
+          <OpenWorldCanvas
+            save={save}
+            paused={
+              showOpenWorldPause ||
+              showSettingsModal ||
+              showSaveModal ||
+              showWorldMap ||
+              showInventoryModal ||
+              Boolean(activeNpc) ||
+              Boolean(activeEndingId)
+            }
+            initialZoneId={save.openWorld?.currentZoneId}
+            initialDungeonId={openWorldInitialDungeon}
+            remotePlayers={remoteOpenWorldPlayers}
+            onLocalStateBroadcast={
+              multiplayerRoom &&
+              (multiplayerRoom.mode === 'open_world_coop' || multiplayerRoom.mode === 'dungeon_coop')
+                ? (x, y, vx, vy, facing, anim) => {
+                    onlineClient.sendPlayerState({
+                      x,
+                      y,
+                      vx,
+                      vy,
+                      facing,
+                      anim: anim as 'idle' | 'run' | 'jump' | 'fall' | 'wall' | 'dash' | 'attack' | 'hurt' | 'downed',
+                    });
+                  }
+                : undefined
+            }
+            onSaveChanged={(nextSave) => {
+              setSave(nextSave);
+              persistSaveData(nextSave);
+            }}
+            onHudUpdate={setOpenWorldHud}
+            onOpenNpc={(npc) => setActiveNpc(npc)}
+            onEndingTriggered={(endingId) => setActiveEndingId(endingId)}
+            canvasHandleRef={openWorldHandleRef}
+          />
+
+          {openWorldHud && (
+            <OpenWorldHud
+              hud={openWorldHud}
+              save={save}
+              showTouchControls={showTouchControls}
+              canvasHandleRef={openWorldHandleRef}
+              onPause={() => setShowOpenWorldPause(true)}
+            />
+          )}
+
+          {showOpenWorldPause && (
+            <OpenWorldPauseModal
+              zoneName={openWorldHud?.zoneName ?? 'Dark Forest'}
+              inDungeon={Boolean(openWorldHud?.inDungeonId)}
+              language={save.language}
+              onResume={() => setShowOpenWorldPause(false)}
+              onOpenWorldMap={() => {
+                setShowOpenWorldPause(false);
+                setShowWorldMap(true);
+              }}
+              onOpenInventory={() => {
+                setShowOpenWorldPause(false);
+                setInventoryInitialTab('inventory');
+                setShowInventoryModal(true);
+              }}
+              onLeaveDungeon={() => {
+                setShowOpenWorldPause(false);
+                openWorldHandleRef.current?.exitDungeon();
+              }}
+              onOpenSettings={() => setShowSettingsModal(true)}
+              onReturnTitle={handleExitOpenWorld}
+            />
+          )}
+
+          {showWorldMap && (
+            <WorldMapModal
+              save={save}
+              currentZoneId={openWorldHud?.zoneId ?? save.openWorld?.currentZoneId ?? 'df_whispering_glade'}
+              onFastTravel={(shrineId) =>
+                openWorldHandleRef.current?.fastTravel(shrineId) ?? {
+                  success: false,
+                  reason: 'World not ready',
+                }
+              }
+              onClose={() => setShowWorldMap(false)}
+            />
+          )}
+
+          {showInventoryModal && (
+            <InventoryCraftingModal
+              save={save}
+              initialTab={inventoryInitialTab}
+              onSaveChanged={(nextSave) => {
+                setSave(nextSave);
+                persistSaveData(nextSave);
+              }}
+              onClose={() => setShowInventoryModal(false)}
+            />
+          )}
+
+          {activeNpc && (
+            <NpcDialogueModal
+              npc={activeNpc}
+              save={save}
+              isNight={Boolean(openWorldHud?.dayNight.isNight)}
+              onSaveChanged={(nextSave) => {
+                setSave(nextSave);
+                persistSaveData(nextSave);
+              }}
+              onOpenForge={() => {
+                setInventoryInitialTab('crafting');
+                setShowInventoryModal(true);
+              }}
+              onClose={() => setActiveNpc(null)}
+            />
+          )}
+
+          {activeEndingId && (
+            <StoryEndingModal
+              endingId={activeEndingId}
+              language={save.language}
+              onContinueExploring={() => setActiveEndingId(null)}
+              onReturnTitle={handleExitOpenWorld}
+            />
+          )}
+        </>
+      )}
+
+      {/* Campaign / PvP / Raid / Modes Game Canvas (mounted when active / paused / end modal) */}
+      {!openWorldActive && phase !== 'title' && (
+        <GameCanvas
+          levelNumber={levelNumber}
+          survivalWorld={survivalWorld}
+          customLevelDef={customLevelDef}
+          multiplayerRoom={multiplayerRoom}
+          localUid={account?.uid ?? null}
+          runNonce={runNonce}
+          phase={phase}
+          dialogueOpen={Boolean(activeDialogue)}
+          simConfig={simConfig}
+          touchBridgeRef={touchBridgeRef}
+          onHudUpdate={setHud}
+          onRunEnd={handleRunEnd}
+          onPauseToggle={handlePauseToggle}
+          onQuickRestart={handleQuickRestart}
+          onMuteToggle={handleToggleSound}
+        />
+      )}
+
+      {/* Cinematic Minimalist Main Menu */}
+      {!openWorldActive && phase === 'title' && (
+        <TitleScreen
+          save={save}
+          onPlay={() => setShowLevelsModal(true)}
+          onContinue={handleStartFromTitle}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenProfile={() => setShowProfileModal(true)}
+          onOpenShop={() => setShowShopModal(true)}
+        />
+      )}
+
+      {/* Live Room Invite Toast on Title Screen */}
+      {phase === 'title' && !showOnlineHub && incomingInvites.length > 0 && (
+        <div className="fixed top-4 left-4 z-40 max-w-xs p-3.5 rounded-xl bg-[#12131F]/95 border border-[#38BDF8]/40 shadow-2xl text-xs text-[#F8FAFC] space-y-2">
+          <div className="font-semibold text-[#38BDF8]">
+            Room Invite from {incomingInvites[0].fromUsername}
+          </div>
+          <div className="text-[#CBD5E1]">
+            {incomingInvites[0].roomName} · Code{' '}
+            <span className="font-mono text-[#A78BFA]">{incomingInvites[0].roomCode}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const inv = incomingInvites[0];
+                setIncomingInvites((prev) => prev.filter((i) => i.id !== inv.id));
+                onlineClient.joinRoom(inv.roomCode, {
+                  skinId: save.selectedSkin,
+                  weaponId: save.equippedWeapon,
+                  weaponLevel: save.weaponLevels[save.equippedWeapon] ?? 1,
+                });
+                setOnlineHubTab('rooms');
+                setShowOnlineHub(true);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] text-white font-semibold cursor-pointer"
+            >
+              Join
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setIncomingInvites((prev) => prev.filter((i) => i.id !== incomingInvites[0].id))
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-[#181A29] text-[#94A3B8] hover:text-white cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Clean Minimal Gameplay HUD */}
+      {!openWorldActive && phase === 'playing' && (
+        <HudOverlay
+          hud={hud}
+          language={save.language}
+          showTouchControls={showTouchControls}
+          touchSensitivity={save.touchSensitivity}
+          touchControlStyle={save.touchControlStyle ?? 'buttons'}
+          touchControlOpacity={save.touchControlOpacity ?? 0.9}
+          touchControlMargin={save.touchControlMargin ?? 'normal'}
+          isMultiplayer={Boolean(multiplayerRoom)}
+          touchBridgeRef={touchBridgeRef}
+          onPause={handlePauseToggle}
+        />
+      )}
+
+      {/* Authoritative Multiplayer Match HUD, Live Chat/Emotes & Result Summary */}
+      {!openWorldActive && phase !== 'title' && multiplayerRoom && account && (
+        <MultiplayerHudOverlay
+          room={multiplayerRoom}
+          localUid={account.uid}
+          wsStatus={wsStatus}
+          language={save.language}
+          chatMessages={chatMessages}
+          mutedUids={mutedUids}
+          blockedUids={blockedUids}
+          onToggleMute={handleToggleMute}
+          onToggleBlock={handleToggleBlock}
+          onReturnToLobby={() => onlineClient.returnToLobby()}
+          onLeaveMatch={handleReturnTitle}
+        />
+      )}
+
+      {/* Animated Chapter Story Dialogue Overlay */}
+      {!openWorldActive && activeDialogue && (
+        <StoryDialogueOverlay
+          chapter={activeDialogue}
+          language={save.language}
+          onComplete={handleCompleteDialogue}
+        />
+      )}
+
+      {/* Pause / Victory / Game Over Modals (single-player / custom playtest) */}
+      {!openWorldActive && !multiplayerRoom && (
+        <GameModals
+          phase={phase}
+          levelNumber={levelNumber}
+          worldName={currentWorld.name}
+          runSnapshot={runSnapshot}
+          language={save.language}
+          onResume={() => {
+            blurActiveButton();
+            setPhase('playing');
+          }}
+          onRestart={handleQuickRestart}
+          onNextLevel={handleNextLevel}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onReturnTitle={handleReturnTitle}
+        />
+      )}
+
+      {/* SHADOW TRAP 4.0 Online Hub (Multiplayer, PvP, Friends, Leaderboards, Global Events, Cloud Save) */}
+      {showOnlineHub && (
+        <OnlineHubModal
+          initialTab={onlineHubTab}
+          language={save.language}
+          save={save}
+          isOnline={isOnline}
+          wsStatus={wsStatus}
+          onlineCount={onlineCount}
+          account={account}
+          firebaseEmail={firebaseEmail}
+          room={multiplayerRoom}
+          chatMessages={chatMessages}
+          incomingInvites={incomingInvites}
+          mutedUids={mutedUids}
+          blockedUids={blockedUids}
+          cloudConflict={cloudConflict}
+          cloudSyncBusy={cloudSyncBusy}
+          cloudSyncMessage={cloudSyncMessage}
+          roomError={roomError}
+          onClearRoomError={() => setRoomError(null)}
+          onSignInGoogle={handleSignInGoogle}
+          onSignInGuest={handleSignInGuest}
+          onSignOut={handleSignOut}
+          onUpdateUsername={handleUpdateUsername}
+          onManualCloudUpload={handleManualCloudUpload}
+          onManualCloudCheck={() => checkAndSyncCloudSave(false)}
+          onResolveCloudConflict={handleResolveCloudConflict}
+          onSelectSkin={handleSelectOrBuySkin}
+          onSelectWeapon={handleBuyOrEquipWeapon}
+          onToggleMute={handleToggleMute}
+          onToggleBlock={handleToggleBlock}
+          onDismissInvite={(id) =>
+            setIncomingInvites((prev) => prev.filter((item) => item.id !== id))
+          }
+          onClaimEventReward={handleClaimEventReward}
+          onClose={() => setShowOnlineHub(false)}
+        />
+      )}
+
+      {/* SHADOW TRAP 4.0 Custom Level Creator */}
+      {showLevelEditor && (
+        <LevelEditorModal
+          language={save.language}
+          isOnline={isOnline}
+          account={account}
+          initialDraft={editorReturnDraft}
+          onPlaytestLevel={handlePlaytestCustomLevel}
+          onPublished={() => {
+            setShowLevelEditor(false);
+            setShowCommunityModal(true);
+          }}
+          onClose={() => setShowLevelEditor(false)}
+        />
+      )}
+
+      {/* SHADOW TRAP 4.0 Community Levels Browser */}
+      {showCommunityModal && (
+        <CommunityLevelsModal
+          language={save.language}
+          isOnline={isOnline}
+          account={account}
+          onPlayLevel={handlePlayCommunityLevel}
+          onHostCoopLevel={handleHostCommunityCoop}
+          onOpenEditor={() => {
+            setShowCommunityModal(false);
+            setEditorReturnDraft(null);
+            setShowLevelEditor(true);
+          }}
+          onClose={() => setShowCommunityModal(false)}
+        />
+      )}
+
+      {/* Level Selection (5 Worlds / 50 Levels + Modes Switcher) */}
+      {showLevelsModal && (
+        <LevelSelectModal
+          save={save}
+          currentLevel={levelNumber}
+          onSelectLevel={(lvl) => {
+            const allowed =
+              lvl === SECRET_BOSS_LEVEL ? isSecretBossUnlocked(save) : lvl <= save.unlockedLevel;
+            if (!allowed) return;
+            launchLevel(lvl, { mode: 'campaign' });
+          }}
+          onToggleNgPlus={() => {
+            soundEngine.unlock();
+            setSave((prev) => toggleNewGamePlusMode(prev, !prev.ngPlusActive).nextSave);
+          }}
+          onEnterOpenWorld={handleEnterOpenWorld}
+          onOpenModes={() => {
+            setShowLevelsModal(false);
+            setShowModesModal(true);
+          }}
+          onOpenDaily={() => {
+            setShowLevelsModal(false);
+            setShowDailyModal(true);
+          }}
+          onOpenEndless={() => {
+            setShowLevelsModal(false);
+            setShowEndlessModal(true);
+          }}
+          onOpenOnlineHub={() => {
+            setShowLevelsModal(false);
+            setOnlineHubTab('rooms');
+            setShowOnlineHub(true);
+          }}
+          onOpenLevelEditor={() => {
+            setShowLevelsModal(false);
+            setEditorReturnDraft(null);
+            setShowLevelEditor(true);
+          }}
+          onOpenCommunity={() => {
+            setShowLevelsModal(false);
+            setShowCommunityModal(true);
+          }}
+          onClose={() => setShowLevelsModal(false)}
+        />
+      )}
+
+      {/* Unified Inventory & Shop Modal (Weapons, Heroes, Abilities, Upgrades) */}
+      {showShopModal && (
+        <ShopModal
+          save={save}
+          onBuyOrEquipWeapon={handleBuyOrEquipWeapon}
+          onUpgradeWeapon={handleUpgradeWeapon}
+          onSelectOrBuySkin={handleSelectOrBuySkin}
+          onUnlockOrEquipAbility={handleUnlockOrEquipAbility}
+          onPurchaseUpgrade={handlePurchaseUpgrade}
+          onClose={() => setShowShopModal(false)}
+        />
+      )}
+
+      {/* Game Modes Hub (Special & Boss Trials / Survival / Time Attack / Shadow Challenges / Secret Missions & Final Boss) */}
+      {showModesModal && (
+        <GameModesModal
+          save={save}
+          onStartSpecialChallenge={handleStartSpecialChallenge}
+          onStartSurvival={handleStartSurvival}
+          onStartTimeAttack={handleStartTimeAttack}
+          onStartShadowChallenge={handleStartShadowChallenge}
+          onStartSecretBoss={handleStartSecretBoss}
+          onClaimSecretMission={handleClaimSecretMission}
+          onToggleGhostReplay={() =>
+            handleUpdateSettings({ ghostReplayEnabled: !save.ghostReplayEnabled })
+          }
+          onClose={() => setShowModesModal(false)}
+        />
+      )}
+
+      {/* Player Profile, Skill Tree & Story Codex Modal */}
+      {showProfileModal && (
+        <ProfileModal
+          save={save}
+          account={account}
+          onPurchaseSkillNode={handlePurchaseSkillNode}
+          onReplayStoryChapter={(chapter) => {
+            setShowProfileModal(false);
+            setActiveDialogue(chapter);
+          }}
+          onOpenAchievements={() => {
+            setShowProfileModal(false);
+            setShowAchievementsModal(true);
+          }}
+          onOpenOnlineAccount={() => {
+            setShowProfileModal(false);
+            setOnlineHubTab('account');
+            setShowOnlineHub(true);
+          }}
+          onClose={() => setShowProfileModal(false)}
+        />
+      )}
+
+      {/* Daily Challenge Modal */}
+      {showDailyModal && (
+        <DailyChallengeModal
+          save={save}
+          onPlayChallenge={handlePlayDailyChallenge}
+          onClose={() => setShowDailyModal(false)}
+        />
+      )}
+
+      {/* Endless Survival Mode Modal */}
+      {showEndlessModal && (
+        <EndlessSurvivalModal
+          save={save}
+          onStartEndless={handleStartEndlessSurvival}
+          onClose={() => setShowEndlessModal(false)}
+        />
+      )}
+
+      {/* Achievements & Rewards Modal (20 Achievements) */}
+      {showAchievementsModal && (
+        <AchievementsModal
+          save={save}
+          onClaimAchievement={handleClaimAchievement}
+          onClose={() => setShowAchievementsModal(false)}
+        />
+      )}
+
+      {/* Audio, Graphics, Controls, Ghost Replay & Language Settings Modal */}
+      {showSettingsModal && (
+        <SettingsModal
+          save={save}
+          onUpdateSettings={handleUpdateSettings}
+          onOpenSave={() => {
+            setShowSettingsModal(false);
+            setShowSaveModal(true);
+          }}
+          onClose={() => setShowSettingsModal(false)}
+        />
+      )}
+
+      {/* Offline Save Progress & Backup Modal */}
+      {showSaveModal && (
+        <SaveProgressModal
+          save={save}
+          onManualSave={handleManualSave}
+          onImportSave={handleImportSave}
+          onResetProgress={handleResetProgress}
+          onClose={() => setShowSaveModal(false)}
+        />
+      )}
+
+      {/* Official Google Play In-App Updates UI (renders only on verified Android Play updates) */}
+      <AppUpdateOverlay
+        snapshot={appUpdateSnapshot}
+        language={save.language}
+        onStartUpdate={() => appUpdateService.startUpdate()}
+        onCompleteInstall={() => {
+          void appUpdateService.completeFlexibleInstall();
+        }}
+        onDismissFlexible={() => appUpdateService.dismissFlexiblePrompt()}
+      />
+    </div>
+  );
+}
