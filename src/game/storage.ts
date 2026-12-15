@@ -27,6 +27,7 @@ import type {
   Language,
   LevelProgress,
   LocalLeaderboardEntry,
+  ParticleDensity,
   PlayerStats,
   RunStatsDelta,
   SaveData,
@@ -144,6 +145,7 @@ export function createDefaultSave(): SaveData {
     touchControlOpacity: 0.9,
     touchControlMargin: 'normal',
     graphicsQuality: 'high',
+    particleDensity: 'high',
     reducedShake: false,
     language: 'en',
     openWorld: createDefaultOpenWorldSave(),
@@ -709,6 +711,11 @@ export function sanitizeSaveData(parsed: Partial<SaveData>): SaveData {
       ? parsed.graphicsQuality
       : 'high';
 
+  const particleDensity: ParticleDensity =
+    parsed.particleDensity === 'low' || parsed.particleDensity === 'medium'
+      ? parsed.particleDensity
+      : 'high';
+
   const validWorldIds = new Set<WorldId>(WORLDS.map((w) => w.id));
   const claimedWorldRewards: WorldId[] = Array.isArray(parsed.claimedWorldRewards)
     ? Array.from(
@@ -827,6 +834,7 @@ export function sanitizeSaveData(parsed: Partial<SaveData>): SaveData {
         ? (parsed.touchControlMargin as TouchControlMargin)
         : ('normal' as TouchControlMargin),
     graphicsQuality,
+    particleDensity,
     reducedShake: Boolean(parsed.reducedShake),
     language: parsed.language === 'hi' ? 'hi' : 'en',
     openWorld: sanitizeOpenWorldSave(parsed.openWorld),

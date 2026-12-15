@@ -17,6 +17,13 @@ import {
   type OnlineHubTab,
 } from './components/OnlineHubModal';
 import { ProfileModal } from './components/ProfileModal';
+import {
+  OnlineConnectionErrorOverlay,
+  PWAInstallBanner,
+  PWAInstallGuideModal,
+  PWAInstalledToast,
+  PWAUpdateToast,
+} from './components/PWAOverlay';
 import { SaveProgressModal } from './components/SaveProgressModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopModal } from './components/ShopModal';
@@ -109,6 +116,11 @@ import {
 import { onlineClient, type WsConnectionStatus } from './services/onlineClient';
 import { appUpdateService } from './services/appUpdateService';
 import type { AppUpdateSnapshot } from './services/appUpdateTypes';
+import {
+  useAndroidBackNavigation,
+  usePWAInstall,
+  useServiceWorkerUpdate,
+} from './hooks/usePWA';
 
 function getAutostartConfig(): {
   autostart: boolean;
@@ -300,9 +312,17 @@ export default function App() {
   const [showLevelEditor, setShowLevelEditor] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [showPWAInstallGuide, setShowPWAInstallGuide] = useState(false);
   const [appUpdateSnapshot, setAppUpdateSnapshot] = useState<AppUpdateSnapshot>(() =>
     appUpdateService.getSnapshot(),
   );
+  const pwaInstall = usePWAInstall();
+  const swUpdate = useServiceWorkerUpdate(async () => {
+    persistSaveData(saveRef.current);
+    if (accountRef.current && navigator.onLine) {
+      await uploadCloudSaveToFirestore(saveRef.current);
+    }
+  });
 
   // SHADOW TRAP 5.0 Open World Adventure State
   const [openWorldActive, setOpenWorldActive] = useState<boolean>(
@@ -405,6 +425,7 @@ export default function App() {
       skillTree: save.skillTree,
       reducedShake: save.reducedShake,
       graphicsQuality: save.graphicsQuality,
+      particleDensity: save.particleDensity ?? 'high',
       gameMode,
       dailyChallenge: activeDailyChallenge,
       shadowChallenge: activeShadowChallenge,
@@ -422,6 +443,7 @@ export default function App() {
       save.skillTree,
       save.reducedShake,
       save.graphicsQuality,
+      save.particleDensity,
       save.ngPlusActive,
       save.ngPlusCycle,
       gameMode,
@@ -471,13 +493,16 @@ export default function App() {
     }
   }, [phase, levelNumber, gameMode, survivalWorld, customLevelDef, activeDailyChallenge]);
 
-  // Track browser online / offline status
+  // Track browser online / offline status (online-only PWA pauses active runs if disconnected)
   useEffect(() => {
     const onOnline = () => {
       setIsOnline(true);
       appUpdateService.checkForUpdate('resume');
     };
-    const onOffline = () => setIsOnline(false);
+    const onOffline = () => {
+      setIsOnline(false);
+      setPhase((prev) => (prev === 'playing' ? 'paused' : prev));
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
@@ -485,6 +510,117 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  const handleInstallAppClick = useCallback(async () => {
+    if (pwaInstall.isInstallable) {
+      const outcome = await pwaInstall.install();
+      if (outcome === 'unsupported') {
+        setShowPWAInstallGuide(true);
+      }
+      return;
+    }
+    setShowPWAInstallGuide(true);
+  }, [pwaInstall]);
+
+  // Android Back Navigation support: close active overlay or pause gameplay instead of closing PWA
+  const hasBackTarget =
+    showPWAInstallGuide ||
+    showSettingsModal ||
+    showSaveModal ||
+    showProfileModal ||
+    showShopModal ||
+    showLevelsModal ||
+    showModesModal ||
+    showDailyModal ||
+    showEndlessModal ||
+    showAchievementsModal ||
+    showOnlineHub ||
+    showLevelEditor ||
+    showCommunityModal ||
+    showWorldMap ||
+    showInventoryModal ||
+    Boolean(activeNpc) ||
+    showOpenWorldPause ||
+    phase === 'playing' ||
+    phase === 'paused';
+
+  useAndroidBackNavigation(hasBackTarget, () => {
+    if (showPWAInstallGuide) {
+      setShowPWAInstallGuide(false);
+      return;
+    }
+    if (showSaveModal) {
+      setShowSaveModal(false);
+      return;
+    }
+    if (showSettingsModal) {
+      setShowSettingsModal(false);
+      return;
+    }
+    if (showProfileModal) {
+      setShowProfileModal(false);
+      return;
+    }
+    if (showShopModal) {
+      setShowShopModal(false);
+      return;
+    }
+    if (showLevelsModal) {
+      setShowLevelsModal(false);
+      return;
+    }
+    if (showModesModal) {
+      setShowModesModal(false);
+      return;
+    }
+    if (showDailyModal) {
+      setShowDailyModal(false);
+      return;
+    }
+    if (showEndlessModal) {
+      setShowEndlessModal(false);
+      return;
+    }
+    if (showAchievementsModal) {
+      setShowAchievementsModal(false);
+      return;
+    }
+    if (showOnlineHub) {
+      setShowOnlineHub(false);
+      return;
+    }
+    if (showLevelEditor) {
+      setShowLevelEditor(false);
+      return;
+    }
+    if (showCommunityModal) {
+      setShowCommunityModal(false);
+      return;
+    }
+    if (showWorldMap) {
+      setShowWorldMap(false);
+      return;
+    }
+    if (showInventoryModal) {
+      setShowInventoryModal(false);
+      return;
+    }
+    if (activeNpc) {
+      setActiveNpc(null);
+      return;
+    }
+    if (showOpenWorldPause) {
+      setShowOpenWorldPause(false);
+      return;
+    }
+    if (phase === 'playing') {
+      setPhase('paused');
+      return;
+    }
+    if (phase === 'paused') {
+      setPhase('playing');
+    }
+  });
 
   // Official Google Play In-App Updates lifecycle & pre-install save protection
   useEffect(() => {
@@ -1774,6 +1910,10 @@ export default function App() {
           onOpenSettings={() => setShowSettingsModal(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onOpenShop={() => setShowShopModal(true)}
+          showInstallApp={pwaInstall.showInstallControl}
+          onInstallApp={() => {
+            void handleInstallAppClick();
+          }}
         />
       )}
 
@@ -2078,7 +2218,7 @@ export default function App() {
         />
       )}
 
-      {/* Audio, Graphics, Controls, Ghost Replay & Language Settings Modal */}
+      {/* Audio, Graphics, Particle Density, Controls & Language Settings Modal */}
       {showSettingsModal && (
         <SettingsModal
           save={save}
@@ -2086,6 +2226,11 @@ export default function App() {
           onOpenSave={() => {
             setShowSettingsModal(false);
             setShowSaveModal(true);
+          }}
+          showInstallApp={pwaInstall.showInstallControl}
+          isInstallPromptReady={pwaInstall.isInstallable}
+          onInstallApp={() => {
+            void handleInstallAppClick();
           }}
           onClose={() => setShowSettingsModal(false)}
         />
@@ -2111,6 +2256,58 @@ export default function App() {
           void appUpdateService.completeFlexibleInstall();
         }}
         onDismissFlexible={() => appUpdateService.dismissFlexiblePrompt()}
+      />
+
+      {/* PWA Install Banner (shown only on Main Menu when browser fires beforeinstallprompt & not dismissed) */}
+      {phase === 'title' &&
+        !openWorldActive &&
+        !showSettingsModal &&
+        !showPWAInstallGuide &&
+        !swUpdate.needRefresh &&
+        pwaInstall.showAutoBanner && (
+          <PWAInstallBanner
+            language={save.language}
+            onInstall={() => {
+              void handleInstallAppClick();
+            }}
+            onDismiss={pwaInstall.dismissPrompt}
+          />
+        )}
+
+      {/* PWA Install Instructions Modal for iOS / Unsupported Browsers */}
+      {showPWAInstallGuide && (
+        <PWAInstallGuideModal
+          platform={pwaInstall.platform}
+          language={save.language}
+          onClose={() => setShowPWAInstallGuide(false)}
+        />
+      )}
+
+      {/* PWA Install Success Confirmation */}
+      {pwaInstall.justInstalled && (
+        <PWAInstalledToast
+          language={save.language}
+          onDismiss={pwaInstall.clearInstalledNotice}
+        />
+      )}
+
+      {/* Safe Service Worker Update Toast (new GitHub Pages deployment ready) */}
+      {swUpdate.needRefresh && (
+        <PWAUpdateToast
+          language={save.language}
+          applying={swUpdate.applyingUpdate}
+          onReload={() => {
+            void swUpdate.applyUpdate();
+          }}
+          onDismiss={swUpdate.dismissUpdate}
+        />
+      )}
+
+      {/* Online-Only Connection Error Screen when internet access is unavailable */}
+      <OnlineConnectionErrorOverlay
+        isOnline={isOnline}
+        language={save.language}
+        onRetryOnline={() => setIsOnline(true)}
       />
     </div>
   );

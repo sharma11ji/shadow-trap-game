@@ -1,10 +1,12 @@
 import React from 'react';
 import {
+  Download,
   Gamepad2,
   Globe,
   Monitor,
   Music,
   Save,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -12,6 +14,7 @@ import {
 import type {
   GraphicsQuality,
   Language,
+  ParticleDensity,
   SaveData,
   TouchControlMargin,
   TouchControlsMode,
@@ -23,6 +26,9 @@ interface SettingsModalProps {
   save: SaveData;
   onUpdateSettings: (patch: Partial<SaveData>) => void;
   onOpenSave: () => void;
+  showInstallApp?: boolean;
+  isInstallPromptReady?: boolean;
+  onInstallApp?: () => void;
   onClose: () => void;
 }
 
@@ -30,14 +36,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   save,
   onUpdateSettings,
   onOpenSave,
+  showInstallApp = false,
+  isInstallPromptReady = false,
+  onInstallApp,
   onClose,
 }) => {
   const hi = save.language === 'hi';
   const controlStyle: TouchControlStyle = save.touchControlStyle ?? 'buttons';
   const controlOpacity = save.touchControlOpacity ?? 0.9;
   const controlMargin: TouchControlMargin = save.touchControlMargin ?? 'normal';
+  const particleDensity: ParticleDensity = save.particleDensity ?? 'high';
 
   const qualityOptions: Array<{ value: GraphicsQuality; label: string; labelHi: string }> = [
+    { value: 'low', label: 'Low', labelHi: 'कम' },
+    { value: 'medium', label: 'Medium', labelHi: 'मध्यम' },
+    { value: 'high', label: 'High', labelHi: 'उच्च' },
+  ];
+
+  const particleOptions: Array<{ value: ParticleDensity; label: string; labelHi: string }> = [
     { value: 'low', label: 'Low', labelHi: 'कम' },
     { value: 'medium', label: 'Medium', labelHi: 'मध्यम' },
     { value: 'high', label: 'High', labelHi: 'उच्च' },
@@ -201,6 +217,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
+          {/* Particle Density (Mobile Performance Optimization) */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-medium text-[#F8FAFC]">
+                <Sparkles className="w-4 h-4 text-[#A78BFA]" />
+                <span>{hi ? 'पार्टिकल घनत्व' : 'Particle Density'}</span>
+              </div>
+              <span className="text-[11px] text-[#94A3B8]">
+                {hi ? 'मोबाइल प्रदर्शन' : 'Performance'}
+              </span>
+            </div>
+            <div
+              className={`${UI.tabTrack} grid grid-cols-3`}
+              role="group"
+              aria-label={hi ? 'पार्टिकल घनत्व' : 'Particle Density'}
+            >
+              {particleOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  data-testid={`particle-density-${opt.value}`}
+                  aria-pressed={particleDensity === opt.value}
+                  onClick={() => onUpdateSettings({ particleDensity: opt.value })}
+                  className={
+                    particleDensity === opt.value
+                      ? `${UI.tabActive} justify-center`
+                      : `${UI.tabIdle} justify-center`
+                  }
+                >
+                  {hi ? opt.labelHi : opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Language */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-sm font-medium text-[#F8FAFC]">
@@ -343,6 +394,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div className="h-px bg-white/[0.06]" />
+
+          {/* Install PWA App Button (hidden when already installed in standalone mode) */}
+          {showInstallApp && onInstallApp && (
+            <button
+              type="button"
+              data-testid="settings-install-app-btn"
+              onClick={onInstallApp}
+              className={`${UI.btnPrimarySm} w-full h-11 text-sm`}
+            >
+              <Download className="w-4 h-4" />
+              <span>
+                {isInstallPromptReady
+                  ? hi
+                    ? 'ऐप इंस्टॉल करें'
+                    : 'Install App'
+                  : hi
+                    ? 'इंस्टॉल गाइड'
+                    : 'Install App'}
+              </span>
+            </button>
+          )}
 
           {/* Save & Backup Link */}
           <button

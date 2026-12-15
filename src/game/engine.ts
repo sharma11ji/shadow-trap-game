@@ -242,6 +242,12 @@ function defaultEnemyHp(kind: EnemyKind): number {
   }
 }
 
+export function getParticleDensityScale(density?: 'low' | 'medium' | 'high'): number {
+  if (density === 'low') return 0.35;
+  if (density === 'medium') return 0.65;
+  return 1.0;
+}
+
 export function spawnParticles(
   sim: SimulationState,
   x: number,
@@ -254,8 +260,10 @@ export function spawnParticles(
   sizeMin = 2.5,
   sizeMax = 5.5,
 ): void {
-  const scaledCount =
-    sim.graphicsQuality === 'low' ? Math.max(1, Math.ceil(count * 0.4)) : count;
+  const qualityFactor = sim.graphicsQuality === 'low' ? 0.45 : sim.graphicsQuality === 'medium' ? 0.75 : 1.0;
+  const densityFactor = getParticleDensityScale(sim.particleDensity);
+  const combinedScale = Math.min(qualityFactor, densityFactor);
+  const scaledCount = combinedScale < 1 ? Math.max(1, Math.ceil(count * combinedScale)) : count;
   for (let i = 0; i < scaledCount; i++) {
     const p = sim.particles[sim.particleCursor];
     sim.particleCursor = (sim.particleCursor + 1) % sim.particles.length;
@@ -388,6 +396,7 @@ export function createSimulation(
   const equippedSpecial: SpecialAbilityId = cfg.equippedSpecial ?? 'shadow_shield';
   const reducedShake = Boolean(cfg.reducedShake);
   const graphicsQuality = cfg.graphicsQuality ?? 'high';
+  const particleDensity = cfg.particleDensity ?? 'high';
 
   const skin = SKIN_BY_ID[skinId];
   let maxHearts = 3 + skin.perk.extraHearts + upgrades.vitality_core;
@@ -582,6 +591,7 @@ export function createSimulation(
     skillTree,
     reducedShake,
     graphicsQuality,
+    particleDensity,
     dailyChallenge,
     shadowChallenge,
     phase: 'playing',
@@ -761,7 +771,14 @@ export function createSimulation(
     miniBossesDefeatedThisRun: new Set<string>(),
     ngPlusLevel,
     bossRelicEarned: null,
-    livingWorld: createLivingWorldState(level, graphicsQuality),
+    livingWorld: createLivingWorldState(
+      level,
+      particleDensity === 'low' || graphicsQuality === 'low'
+        ? 'low'
+        : particleDensity === 'medium' || graphicsQuality === 'medium'
+          ? 'medium'
+          : 'high',
+    ),
     precision: createPrecisionWorldState(level),
     specialChallenge: createSpecialChallengeState(level),
   };

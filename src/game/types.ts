@@ -52,6 +52,8 @@ export type SkillNodeId =
 
 export type SkillBranch = 'blade' | 'shadow' | 'survival';
 
+export type ParticleDensity = 'low' | 'medium' | 'high';
+
 export type GameMode =
   | 'campaign'
   | 'survival'
@@ -1646,6 +1648,7 @@ export interface SaveData {
   touchControlOpacity?: number;
   touchControlMargin?: TouchControlMargin;
   graphicsQuality: GraphicsQuality;
+  particleDensity?: ParticleDensity;
   reducedShake: boolean;
   language: Language;
   // v5.0 Open World Adventure State
@@ -1681,6 +1684,7 @@ export interface SimulationConfig {
   skillTree: SkillTreeLevels;
   reducedShake: boolean;
   graphicsQuality: GraphicsQuality;
+  particleDensity?: ParticleDensity;
   gameMode: GameMode;
   dailyChallenge: DailyChallengeDef | null;
   shadowChallenge: ShadowChallengeDef | null;
@@ -1697,6 +1701,7 @@ export interface SimulationState {
   skillTree: SkillTreeLevels;
   reducedShake: boolean;
   graphicsQuality: GraphicsQuality;
+  particleDensity: ParticleDensity;
   dailyChallenge: DailyChallengeDef | null;
   shadowChallenge: ShadowChallengeDef | null;
   phase: 'playing' | 'victory' | 'gameover';

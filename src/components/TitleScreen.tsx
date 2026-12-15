@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, RotateCw, Settings, ShoppingBag, User } from 'lucide-react';
+import { Download, Play, RotateCw, Settings, ShoppingBag, User } from 'lucide-react';
 import { SKIN_BY_ID, TITLE_BG_IMAGE } from '../game/constants';
 import type { SaveData } from '../game/types';
 import { WEAPON_BY_ID } from '../game/v3data';
@@ -13,6 +13,8 @@ interface TitleScreenProps {
   onOpenSettings: () => void;
   onOpenProfile: () => void;
   onOpenShop: () => void;
+  showInstallApp?: boolean;
+  onInstallApp?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -22,6 +24,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenSettings,
   onOpenProfile,
   onOpenShop,
+  showInstallApp = false,
+  onInstallApp,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const hi = save.language === 'hi';
@@ -66,6 +70,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <MinimalTitleLogoSvg className="w-[152px] sm:w-[216px] shrink-0" />
 
         <div className="sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {showInstallApp && onInstallApp && (
+            <button
+              type="button"
+              data-testid="menu-install-app-btn"
+              onClick={onInstallApp}
+              aria-label={hi ? 'ऐप इंस्टॉल करें' : 'Install App'}
+              title={hi ? 'ऐप इंस्टॉल करें' : 'Install App'}
+              className={UI.btnIcon}
+            >
+              <Download className="w-5 h-5 text-[#A78BFA]" />
+            </button>
+          )}
+
           <button
             type="button"
             data-testid="open-profile-btn"

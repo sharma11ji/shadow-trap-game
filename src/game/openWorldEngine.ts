@@ -476,7 +476,13 @@ export function createOpenWorldSimulation(
     projectiles: [],
     player,
     npcs: dungeon ? [] : OPEN_WORLD_NPCS.filter((n) => n.zoneId === zone.id),
-    particles: createParticlePool(save.graphicsQuality),
+    particles: createParticlePool(
+      save.particleDensity === 'low' || save.graphicsQuality === 'low'
+        ? 'low'
+        : save.particleDensity === 'medium' || save.graphicsQuality === 'medium'
+          ? 'medium'
+          : 'high',
+    ),
     particleCursor: 0,
     floatingTexts: [],
     events: [],
