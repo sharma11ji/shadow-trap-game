@@ -52,7 +52,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         aria-label={hi ? 'पॉज़' : 'Paused'}
         data-testid="pause-modal"
       >
-        <div className={`${UI.panel} max-w-xs p-6`}>
+        <div className={`${UI.panel} max-w-xs max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}>
           <div className="text-center mb-5">
             <h2 className="font-display text-2xl font-bold tracking-wider text-[#F8FAFC]">
               {hi ? 'पॉज़' : 'PAUSED'}
@@ -123,7 +123,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         aria-label={hi ? 'जीत' : 'Victory'}
         data-testid="victory-modal"
       >
-        <div className={`${UI.panel} max-w-sm p-6`}>
+        <div className={`${UI.panel} max-w-sm max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}>
           <div className="text-center">
             <div className="text-xs font-medium text-[#38BDF8] tabular-nums">
               {isDailyRun
@@ -291,7 +291,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         onClick={onRestart}
       >
         <div
-          className={`${UI.panel} max-w-sm p-6`}
+          className={`${UI.panel} max-w-sm max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="text-center">
@@ -475,7 +475,7 @@ export const OpenWorldPauseModal: React.FC<OpenWorldPauseModalProps> = ({
       aria-label={hi ? 'पॉज़' : 'Paused'}
       data-testid="ow-pause-modal"
     >
-      <div className={`${UI.panel} max-w-xs p-6`}>
+      <div className={`${UI.panel} max-w-xs max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}>
         <div className="text-center mb-5">
           <h2 className="font-display text-2xl font-bold tracking-wider text-[#F8FAFC]">
             {hi ? 'पॉज़' : 'PAUSED'}

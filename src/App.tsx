@@ -34,6 +34,9 @@ import { OpenWorldCanvas, type OpenWorldCanvasHandle } from './components/OpenWo
 import { OpenWorldHud } from './components/OpenWorldHud';
 import { StoryEndingModal } from './components/StoryEndingModal';
 import { WorldMapModal } from './components/WorldMapModal';
+import { MinimalTitleLogoSvg } from './components/GameIcons';
+import { LoginScreen } from './components/LoginScreen';
+import { RotateDeviceOverlay } from './components/RotateDeviceOverlay';
 import { TitleScreen } from './components/TitleScreen';
 import { soundEngine } from './game/audio';
 import { createDefaultOpenWorldSave } from './game/openWorldSystems';
@@ -109,13 +112,26 @@ import {
   uploadCloudSaveToFirestore,
 } from './services/cloudService';
 import {
+  beginSignIn,
+  completeSignOut,
+  createInitialAuthSessionState,
+  failSignIn,
+  isPlayerAuthenticated,
+  resolveFirebaseAuthUser,
+  shouldShowAuthLoading,
+  shouldShowLoginScreen,
+  type AuthSessionState,
+} from './services/authSession';
+import {
   signInWithGoogleAccount,
   signOutFirebaseAccount,
   subscribeFirebaseAuth,
+  toAuthenticatedPlayer,
 } from './services/firebase';
 import { onlineClient, type WsConnectionStatus } from './services/onlineClient';
 import { appUpdateService } from './services/appUpdateService';
 import type { AppUpdateSnapshot } from './services/appUpdateTypes';
+import { useLandscapeOrientation } from './hooks/useLandscapeOrientation';
 import {
   useAndroidBackNavigation,
   usePWAInstall,
@@ -348,6 +364,10 @@ export default function App() {
   );
   const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('offline');
   const [onlineCount, setOnlineCount] = useState(0);
+  const landscape = useLandscapeOrientation();
+  const [authSession, setAuthSession] = useState<AuthSessionState>(() =>
+    createInitialAuthSessionState(),
+  );
   const [account, setAccount] = useState<PlayerAccountProfile | null>(null);
   const [firebaseEmail, setFirebaseEmail] = useState<string | null>(null);
   const [multiplayerRoom, setMultiplayerRoom] = useState<MultiplayerRoomState | null>(null);
@@ -681,11 +701,14 @@ export default function App() {
     }
   }, []);
 
-  // Subscribe to Firebase Authentication state (Google Sign-In)
+  // Subscribe to Firebase Authentication state (Google Sign-In with browserLocalPersistence)
   useEffect(() => {
     return subscribeFirebaseAuth(async (user) => {
+      const authPlayer = toAuthenticatedPlayer(user);
+      setAuthSession((prev) => resolveFirebaseAuthUser(prev, authPlayer));
       if (!user) {
         setFirebaseEmail(null);
+        setAccount(null);
         return;
       }
       setFirebaseEmail(user.email || null);
@@ -697,14 +720,21 @@ export default function App() {
           weaponId: saveRef.current.equippedWeapon,
         });
         void syncPublicPlayerProfileToFirestore(profile).catch(() => {});
-        if (user.emailVerified) {
-          void checkAndSyncCloudSave(true);
-        }
       } catch {
-        // Offline or server unavailable; local save continues smoothly
+        // Static hosting (e.g. GitHub Pages) or offline backend: Firebase Auth & Firestore continue smoothly
+      }
+      if (user.emailVerified && navigator.onLine) {
+        void checkAndSyncCloudSave(true);
       }
     });
   }, [checkAndSyncCloudSave]);
+
+  // Pause active run if mobile portrait rotate prompt appears
+  useEffect(() => {
+    if (landscape.shouldShowRotatePrompt) {
+      setPhase((prev) => (prev === 'playing' ? 'paused' : prev));
+    }
+  }, [landscape.shouldShowRotatePrompt]);
 
   const blurActiveButton = () => {
     if (document.activeElement instanceof HTMLElement) {
@@ -986,9 +1016,17 @@ export default function App() {
     activeEndingId,
   ]);
 
-  // Bind Enter / Space on Title screen to start immediately (unless a sub-modal or Open World is open)
+  // Bind Enter / Space on Title screen to start immediately (unless unauthenticated, rotate prompt, modal, or Open World is open)
   useEffect(() => {
-    if (phase !== 'title' || openWorldActive || anyOverlayModalOpen) return;
+    if (
+      !isPlayerAuthenticated(authSession) ||
+      landscape.shouldShowRotatePrompt ||
+      phase !== 'title' ||
+      openWorldActive ||
+      anyOverlayModalOpen
+    ) {
+      return;
+    }
     const onTitleKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
@@ -997,7 +1035,14 @@ export default function App() {
     };
     window.addEventListener('keydown', onTitleKey);
     return () => window.removeEventListener('keydown', onTitleKey);
-  }, [phase, openWorldActive, anyOverlayModalOpen, handleStartFromTitle]);
+  }, [
+    authSession,
+    landscape.shouldShowRotatePrompt,
+    phase,
+    openWorldActive,
+    anyOverlayModalOpen,
+    handleStartFromTitle,
+  ]);
 
   const handleRunEnd = useCallback(
     (snapshot: RunSnapshot, abilitiesUsed: number, statsDelta: RunStatsDelta) => {
@@ -1542,19 +1587,29 @@ export default function App() {
     setPhase('title');
   }, []);
 
-  // v4.0 Online Auth, Cloud Save, Custom Levels & Community Handlers
+  // Firebase Google Authentication & Logout (works on both full-stack and static GitHub Pages)
   const handleSignInGoogle = useCallback(async () => {
-    const user = await signInWithGoogleAccount();
-    setFirebaseEmail(user.email || null);
-    const idToken = await user.getIdToken();
-    const profile = await onlineClient.authenticateWithFirebase(idToken, {
-      username: user.displayName || undefined,
-      skinId: saveRef.current.selectedSkin,
-      weaponId: saveRef.current.equippedWeapon,
-    });
-    void syncPublicPlayerProfileToFirestore(profile).catch(() => {});
-    if (user.emailVerified) {
-      await checkAndSyncCloudSave(false);
+    setAuthSession((prev) => beginSignIn(prev));
+    try {
+      const user = await signInWithGoogleAccount();
+      setAuthSession((prev) => resolveFirebaseAuthUser(prev, toAuthenticatedPlayer(user)));
+      setFirebaseEmail(user.email || null);
+      try {
+        const idToken = await user.getIdToken();
+        const profile = await onlineClient.authenticateWithFirebase(idToken, {
+          username: user.displayName || undefined,
+          skinId: saveRef.current.selectedSkin,
+          weaponId: saveRef.current.equippedWeapon,
+        });
+        void syncPublicPlayerProfileToFirestore(profile).catch(() => {});
+      } catch {
+        // Optional multiplayer relay unavailable on static hosting; Firebase session stays active
+      }
+      if (user.emailVerified && navigator.onLine) {
+        void checkAndSyncCloudSave(true);
+      }
+    } catch (err) {
+      setAuthSession((prev) => failSignIn(prev, err, saveRef.current.language));
     }
   }, [checkAndSyncCloudSave]);
 
@@ -1576,15 +1631,28 @@ export default function App() {
 
   const handleSignOut = useCallback(async () => {
     onlineClient.disconnect();
+    closeAllSubModals();
+    setOpenWorldActive(false);
+    setShowOpenWorldPause(false);
+    setShowWorldMap(false);
+    setShowInventoryModal(false);
+    setActiveNpc(null);
+    setActiveEndingId(null);
+    setActiveDialogue(null);
     setMultiplayerRoom(null);
     setCloudConflict(null);
     setCloudSyncMessage(null);
+    setAccount(null);
+    setFirebaseEmail(null);
+    soundEngine.stopMusic();
+    setPhase('title');
     try {
       await signOutFirebaseAccount();
     } catch {
-      // ignore if guest
+      // Ensure local auth state still resets cleanly
     }
-  }, []);
+    setAuthSession(completeSignOut());
+  }, [closeAllSubModals]);
 
   const handleUpdateUsername = useCallback(async (newName: string) => {
     const updated = await onlineClient.updateProfile({ username: newName });
@@ -1748,6 +1816,49 @@ export default function App() {
     return multiplayerRoom.players.filter((pl) => pl.uid !== account?.uid && pl.connected);
   }, [openWorldActive, multiplayerRoom, account?.uid]);
 
+  // Wait for Firebase Auth initial persistence check before rendering Login or Menu
+  if (shouldShowAuthLoading(authSession)) {
+    return (
+      <div
+        className="fixed inset-0 w-full h-full bg-[#09090F] text-[#F8FAFC] flex flex-col items-center justify-center gap-4 safe-area-inset"
+        data-testid="auth-loading-screen"
+        aria-label="Loading SHADOW TRAP"
+      >
+        <MinimalTitleLogoSvg className="w-[196px] opacity-90" />
+        <div className="w-6 h-6 rounded-full border-2 border-[#7C3AED]/30 border-t-[#38BDF8] animate-spin" />
+      </div>
+    );
+  }
+
+  // First-time / logged-out players see the clean Firebase Authentication Login Screen
+  if (shouldShowLoginScreen(authSession)) {
+    return (
+      <div className="relative w-full h-full overflow-hidden bg-[#09090F]">
+        <LoginScreen
+          save={save}
+          isOnline={isOnline}
+          busy={authSession.busy}
+          error={authSession.error}
+          onSignInWithGoogle={handleSignInGoogle}
+          onChangeLanguage={(language) => handleUpdateSettings({ language })}
+        />
+        <RotateDeviceOverlay
+          visible={landscape.shouldShowRotatePrompt}
+          language={save.language}
+          canAttemptLock={landscape.canAttemptLock}
+          lockStatus={landscape.lockStatus}
+          onRequestLandscape={landscape.requestLandscape}
+          onDismiss={landscape.dismissRotatePrompt}
+        />
+        <OnlineConnectionErrorOverlay
+          isOnline={isOnline}
+          language={save.language}
+          onRetryOnline={() => setIsOnline(true)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#09090F]">
       {/* SHADOW TRAP 5.0: Open World Adventure Mode */}
@@ -1910,10 +2021,6 @@ export default function App() {
           onOpenSettings={() => setShowSettingsModal(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onOpenShop={() => setShowShopModal(true)}
-          showInstallApp={pwaInstall.showInstallControl}
-          onInstallApp={() => {
-            void handleInstallAppClick();
-          }}
         />
       )}
 
@@ -2173,6 +2280,7 @@ export default function App() {
         <ProfileModal
           save={save}
           account={account}
+          firebaseUser={authSession.user}
           onPurchaseSkillNode={handlePurchaseSkillNode}
           onReplayStoryChapter={(chapter) => {
             setShowProfileModal(false);
@@ -2187,6 +2295,7 @@ export default function App() {
             setOnlineHubTab('account');
             setShowOnlineHub(true);
           }}
+          onSignOut={handleSignOut}
           onClose={() => setShowProfileModal(false)}
         />
       )}
@@ -2218,7 +2327,7 @@ export default function App() {
         />
       )}
 
-      {/* Audio, Graphics, Particle Density, Controls & Language Settings Modal */}
+      {/* Audio, Graphics, Particle Density, Controls, Install & Account Settings Modal */}
       {showSettingsModal && (
         <SettingsModal
           save={save}
@@ -2232,6 +2341,8 @@ export default function App() {
           onInstallApp={() => {
             void handleInstallAppClick();
           }}
+          signedInEmail={authSession.user?.email ?? firebaseEmail}
+          onSignOut={handleSignOut}
           onClose={() => setShowSettingsModal(false)}
         />
       )}
@@ -2302,6 +2413,16 @@ export default function App() {
           onDismiss={swUpdate.dismissUpdate}
         />
       )}
+
+      {/* Graceful Mobile Landscape Orientation Guidance (dismissible on unsupported browsers) */}
+      <RotateDeviceOverlay
+        visible={landscape.shouldShowRotatePrompt}
+        language={save.language}
+        canAttemptLock={landscape.canAttemptLock}
+        lockStatus={landscape.lockStatus}
+        onRequestLandscape={landscape.requestLandscape}
+        onDismiss={landscape.dismissRotatePrompt}
+      />
 
       {/* Online-Only Connection Error Screen when internet access is unavailable */}
       <OnlineConnectionErrorOverlay

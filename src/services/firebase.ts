@@ -1,8 +1,10 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
   signOut,
   type Auth,
@@ -15,6 +17,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import type { AuthenticatedPlayer } from './authSession';
 
 export enum OperationType {
   CREATE = 'create',
@@ -48,6 +51,24 @@ export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseI
 export const auth: Auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+const persistenceReadyPromise: Promise<void> =
+  typeof window !== 'undefined'
+    ? setPersistence(auth, browserLocalPersistence).catch(() => {
+        // Fallback to Firebase default persistence if storage is restricted
+      })
+    : Promise.resolve();
+
+export function toAuthenticatedPlayer(user: User | null): AuthenticatedPlayer | null {
+  if (!user) return null;
+  return {
+    uid: user.uid,
+    displayName: user.displayName ?? null,
+    email: user.email ?? null,
+    photoURL: user.photoURL ?? null,
+    emailVerified: Boolean(user.emailVerified),
+  };
+}
 
 export function handleFirestoreError(
   error: unknown,
@@ -98,6 +119,7 @@ if (typeof window !== 'undefined') {
 }
 
 export async function signInWithGoogleAccount(): Promise<User> {
+  await persistenceReadyPromise;
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }

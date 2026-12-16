@@ -42,7 +42,7 @@ export const EndlessSurvivalModal: React.FC<EndlessSurvivalModalProps> = ({
       aria-label={hi ? 'अनंत सर्वाइवल' : 'Endless Survival'}
       data-testid="endless-survival-modal"
     >
-      <div className={`${UI.panel} max-w-2xl max-h-[90vh]`}>
+      <div className={`${UI.panel} max-w-2xl max-h-[92dvh]`}>
         {/* Minimalist Header */}
         <div className={UI.panelHeader}>
           <div className="min-w-0">

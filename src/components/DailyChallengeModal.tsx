@@ -77,7 +77,7 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = ({
       aria-label={hi ? 'दैनिक चुनौती' : 'Daily Challenge'}
       data-testid="daily-challenge-modal"
     >
-      <div className={`${UI.panel} max-w-2xl max-h-[90vh]`}>
+      <div className={`${UI.panel} max-w-2xl max-h-[92dvh]`}>
         {/* Minimalist Header */}
         <div className={UI.panelHeader}>
           <div className="min-w-0">

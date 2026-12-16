@@ -222,6 +222,25 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           >
             {remainingClock.toFixed(1)}s
           </div>
+        ) : !isMultiplayer ? (
+          <div
+            data-testid="hud-level-progress"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#12131F]/80 border border-white/[0.08] text-xs font-semibold tabular-nums text-[#F8FAFC]"
+          >
+            <span className="text-[#38BDF8]">
+              {hi ? `लेवल ${hud.levelNumber}` : `Lv.${hud.levelNumber}`}
+            </span>
+            {hud.totalKeys > 0 && (
+              <>
+                <span className="text-white/20">·</span>
+                <span className="text-[#CBD5E1]">
+                  {hi
+                    ? `चाबी ${hud.keysCollected}/${hud.totalKeys}`
+                    : `Keys ${hud.keysCollected}/${hud.totalKeys}`}
+                </span>
+              </>
+            )}
+          </div>
         ) : (
           <div />
         )}

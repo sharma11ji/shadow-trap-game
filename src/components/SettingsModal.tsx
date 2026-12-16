@@ -3,6 +3,7 @@ import {
   Download,
   Gamepad2,
   Globe,
+  LogOut,
   Monitor,
   Music,
   Save,
@@ -29,6 +30,8 @@ interface SettingsModalProps {
   showInstallApp?: boolean;
   isInstallPromptReady?: boolean;
   onInstallApp?: () => void;
+  signedInEmail?: string | null;
+  onSignOut?: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -39,6 +42,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   showInstallApp = false,
   isInstallPromptReady = false,
   onInstallApp,
+  signedInEmail = null,
+  onSignOut,
   onClose,
 }) => {
   const hi = save.language === 'hi';
@@ -89,7 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-label={hi ? 'सेटिंग्स' : 'Settings'}
       data-testid="settings-modal"
     >
-      <div className={`${UI.panel} max-w-md max-h-[90vh]`}>
+      <div className={`${UI.panel} max-w-md max-h-[92dvh]`}>
         {/* Header */}
         <div className={UI.panelHeader}>
           <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#F8FAFC]">
@@ -428,6 +433,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <Save className="w-4 h-4 text-[#94A3B8]" />
             <span>{hi ? 'सेव बैकअप' : 'Save & Backup'}</span>
           </button>
+
+          {/* Firebase Account Sign Out */}
+          {onSignOut && (
+            <button
+              type="button"
+              data-testid="settings-signout-btn"
+              onClick={() => {
+                onClose();
+                void onSignOut();
+              }}
+              className={`${UI.btnSecondarySm} w-full h-11 text-rose-300 hover:text-rose-200 border-rose-500/25`}
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="truncate">
+                {signedInEmail
+                  ? `${hi ? 'लॉगआउट' : 'Log Out'} · ${signedInEmail}`
+                  : hi
+                    ? 'लॉगआउट'
+                    : 'Log Out'}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </div>

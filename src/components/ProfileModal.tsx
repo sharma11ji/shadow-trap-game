@@ -6,6 +6,7 @@ import {
   GitBranch,
   Globe,
   Lock,
+  LogOut,
   Play,
   User,
   X,
@@ -24,6 +25,7 @@ import {
   SKILL_NODES,
   STORY_CHAPTERS,
 } from '../game/v3data';
+import type { AuthenticatedPlayer } from '../services/authSession';
 import { SkinPortrait } from './GameIcons';
 import { UI } from './uiTokens';
 
@@ -32,30 +34,40 @@ type ProfileTab = 'stats' | 'skills' | 'story';
 interface ProfileModalProps {
   save: SaveData;
   account: PlayerAccountProfile | null;
+  firebaseUser?: AuthenticatedPlayer | null;
   onPurchaseSkillNode: (nodeId: SkillNodeId) => void;
   onReplayStoryChapter: (chapter: StoryChapterDef) => void;
   onOpenAchievements: () => void;
   onOpenOnlineAccount: () => void;
+  onSignOut?: () => Promise<void>;
   onClose: () => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   save,
   account,
+  firebaseUser = null,
   onPurchaseSkillNode,
   onReplayStoryChapter,
   onOpenAchievements,
   onOpenOnlineAccount,
+  onSignOut,
   onClose,
 }) => {
   const hi = save.language === 'hi';
   const [activeTab, setActiveTab] = useState<ProfileTab>('stats');
+  const [signingOut, setSigningOut] = useState(false);
 
   const skin = SKIN_BY_ID[save.selectedSkin];
   const rank = getPlayerRank(save.playerLevel);
   const xpNeeded = getXpForNextLevel(save.playerLevel);
   const xpPct = Math.min(100, Math.round((save.xp / xpNeeded) * 100));
   const totalStars = getTotalStars(save);
+  const displayName =
+    account?.username ||
+    firebaseUser?.displayName ||
+    firebaseUser?.email?.split('@')[0] ||
+    (hi ? rank.hindiTitle : rank.title);
 
   const branches: Array<{ id: SkillBranch; title: string; titleHi: string }> = [
     { id: 'blade', title: 'Blade', titleHi: 'खड्ग' },
@@ -69,6 +81,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     { id: 'story', label: 'Story', labelHi: 'कहानी', icon: <BookOpen className="w-4 h-4" /> },
   ];
 
+  const handleLogoutClick = async () => {
+    if (!onSignOut || signingOut) return;
+    setSigningOut(true);
+    try {
+      await onSignOut();
+      onClose();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   return (
     <div
       className={UI.backdrop}
@@ -77,7 +100,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       aria-label={hi ? 'प्रोफ़ाइल' : 'Profile'}
       data-testid="profile-modal"
     >
-      <div className={`${UI.panel} max-w-3xl max-h-[90vh]`}>
+      <div className={`${UI.panel} max-w-3xl max-h-[92dvh]`}>
         {/* Header */}
         <div className={UI.panelHeader}>
           <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#F8FAFC]">
@@ -94,7 +117,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-5 sm:px-6 py-3 border-b border-white/[0.06] bg-[#0F101A] flex items-center justify-between gap-2 overflow-x-auto">
+        <div className="px-4 sm:px-6 py-2.5 sm:py-3 border-b border-white/[0.06] bg-[#0F101A] flex items-center justify-between gap-2 overflow-x-auto">
           <div className={UI.tabTrack} role="tablist">
             {tabs.map((tab) => (
               <button
@@ -134,32 +157,49 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               className={UI.btnSecondarySm}
             >
               <Globe className="w-3.5 h-3.5 text-[#38BDF8]" />
-              <span>{account ? account.username : hi ? 'खाता' : 'Account'}</span>
+              <span>{hi ? 'क्लाउड' : 'Cloud'}</span>
             </button>
+            {onSignOut && firebaseUser && (
+              <button
+                type="button"
+                disabled={signingOut}
+                data-testid="profile-signout-btn"
+                onClick={() => void handleLogoutClick()}
+                className={`${UI.btnSecondarySm} text-rose-300 hover:text-rose-200 border-rose-500/25`}
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>{signingOut ? (hi ? 'लॉगआउट...' : 'Signing out...') : hi ? 'लॉगआउट' : 'Log Out'}</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
           {activeTab === 'stats' && (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-4 sm:gap-5">
               {/* Hero Summary Row */}
               <div className={`${UI.card} p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-xl bg-[#10111C] flex items-center justify-center shrink-0">
-                    <SkinPortrait skin={skin} size={56} />
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#10111C] flex items-center justify-center shrink-0">
+                    <SkinPortrait skin={skin} size={52} />
                   </div>
-                  <div>
-                    <div className="font-display text-lg font-bold text-[#F8FAFC]">
-                      {account ? account.username : hi ? rank.hindiTitle : rank.title}
+                  <div className="min-w-0">
+                    <div className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] truncate">
+                      {displayName}
                     </div>
+                    {firebaseUser?.email && (
+                      <div className="text-[11px] text-[#38BDF8] truncate mt-0.5">
+                        {firebaseUser.email}
+                      </div>
+                    )}
                     <div className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
                       Lv.{save.playerLevel} · {totalStars} ★ · {save.xp}/{xpNeeded} XP
                     </div>
                   </div>
                 </div>
 
-                <div className="w-full sm:w-52">
+                <div className="w-full sm:w-52 shrink-0">
                   <div className="h-2 rounded-full bg-[#0E0F18] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#7C3AED] transition-all"

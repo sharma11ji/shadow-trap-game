@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Play, RotateCw, Settings, ShoppingBag, User } from 'lucide-react';
+import { Play, RotateCw, Settings, ShoppingBag, User } from 'lucide-react';
 import { SKIN_BY_ID, TITLE_BG_IMAGE } from '../game/constants';
 import type { SaveData } from '../game/types';
 import { WEAPON_BY_ID } from '../game/v3data';
@@ -13,8 +13,6 @@ interface TitleScreenProps {
   onOpenSettings: () => void;
   onOpenProfile: () => void;
   onOpenShop: () => void;
-  showInstallApp?: boolean;
-  onInstallApp?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -24,8 +22,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenSettings,
   onOpenProfile,
   onOpenShop,
-  showInstallApp = false,
-  onInstallApp,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const hi = save.language === 'hi';
@@ -65,24 +61,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         }}
       />
 
-      {/* TOP BAR: Small logo (centered on sm+, left-aligned on narrow portrait to avoid overlap) + Profile & Shop icon buttons */}
-      <header className="relative z-10 w-full flex items-center justify-between sm:justify-center pt-1 sm:pt-3 min-h-[52px]">
-        <MinimalTitleLogoSvg className="w-[152px] sm:w-[216px] shrink-0" />
+      {/* TOP BAR: Logo + Profile & Shop icon buttons */}
+      <header className="relative z-10 w-full flex items-center justify-between sm:justify-center pt-0.5 sm:pt-2 min-h-[44px] sm:min-h-[52px]">
+        <MinimalTitleLogoSvg className="w-[144px] sm:w-[208px] shrink-0" />
 
         <div className="sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {showInstallApp && onInstallApp && (
-            <button
-              type="button"
-              data-testid="menu-install-app-btn"
-              onClick={onInstallApp}
-              aria-label={hi ? 'ऐप इंस्टॉल करें' : 'Install App'}
-              title={hi ? 'ऐप इंस्टॉल करें' : 'Install App'}
-              className={UI.btnIcon}
-            >
-              <Download className="w-5 h-5 text-[#A78BFA]" />
-            </button>
-          )}
-
           <button
             type="button"
             data-testid="open-profile-btn"
@@ -107,26 +90,28 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
       </header>
 
-      {/* CENTER STAGE: Animated Character */}
-      <section className="relative z-10 flex-1 flex items-center justify-center min-h-0">
-        <AnimatedHeroShowcase
-          skin={skin}
-          bladeColor={weapon.bladeColor}
-          bladeGlow={weapon.bladeGlow}
-          hiltColor={weapon.hiltColor}
-        />
+      {/* CENTER STAGE: Animated Character (scales cleanly on compact mobile landscape) */}
+      <section className="relative z-10 flex-1 flex items-center justify-center min-h-0 overflow-hidden">
+        <div className="scale-[0.72] [@media(min-height:460px)]:scale-90 [@media(min-height:620px)]:scale-100 transition-transform">
+          <AnimatedHeroShowcase
+            skin={skin}
+            bladeColor={weapon.bladeColor}
+            bladeGlow={weapon.bladeGlow}
+            hiltColor={weapon.hiltColor}
+          />
+        </div>
       </section>
 
       {/* BOTTOM ACTION BAR: PLAY · CONTINUE · SETTINGS */}
       <nav
         aria-label="Main Menu Actions"
-        className="relative z-10 w-full max-w-lg mx-auto pb-2 sm:pb-6 grid grid-cols-3 gap-2 sm:gap-3.5"
+        className="relative z-10 w-full max-w-lg mx-auto pb-1 sm:pb-4 grid grid-cols-3 gap-2 sm:gap-3.5"
       >
         <button
           type="button"
           data-testid="menu-play-btn"
           onClick={onPlay}
-          className={`${UI.btnPrimary} w-full px-2 sm:px-6 text-[12px] sm:text-sm`}
+          className={`${UI.btnPrimary} w-full h-11 sm:h-12 px-2 sm:px-6 text-[12px] sm:text-sm`}
         >
           <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current shrink-0" />
           <span>{hi ? 'खेलें' : 'PLAY'}</span>
@@ -137,7 +122,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           data-start="true"
           data-testid="menu-continue-btn"
           onClick={onContinue}
-          className={`${UI.btnSecondary} w-full px-2 sm:px-6 text-[12px] sm:text-sm`}
+          className={`${UI.btnSecondary} w-full h-11 sm:h-12 px-2 sm:px-6 text-[12px] sm:text-sm`}
         >
           <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#38BDF8] shrink-0" />
           <span>{hi ? 'जारी रखें' : 'CONTINUE'}</span>
@@ -147,7 +132,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           type="button"
           data-testid="menu-settings-btn"
           onClick={onOpenSettings}
-          className={`${UI.btnSecondary} w-full px-2 sm:px-6 text-[12px] sm:text-sm`}
+          className={`${UI.btnSecondary} w-full h-11 sm:h-12 px-2 sm:px-6 text-[12px] sm:text-sm`}
         >
           <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#94A3B8] shrink-0" />
           <span>{hi ? 'सेटिंग्स' : 'SETTINGS'}</span>

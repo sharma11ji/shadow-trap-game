@@ -84,7 +84,7 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
       aria-label={hi ? 'लेवल चयन' : 'Level Selection'}
       data-testid="level-select-modal"
     >
-      <div className={`${UI.panel} max-w-4xl max-h-[90vh]`}>
+      <div className={`${UI.panel} max-w-4xl max-h-[92dvh]`}>
         {/* Minimal Header with Compact Mode Switcher */}
         <div className={UI.panelHeader}>
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -228,76 +228,6 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                     </span>
                   </button>
                 </div>
-              </div>
-
-              {/* Prominent Minimalist Mode Cards: DAILY CHALLENGE & ENDLESS SURVIVAL */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  data-testid="mode-card-daily"
-                  onClick={() => {
-                    onClose();
-                    onOpenDaily();
-                  }}
-                  className="p-3.5 rounded-xl bg-[#181A29] hover:bg-[#1E2134] border border-[#7C3AED]/45 hover:border-[#7C3AED]/85 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/18 text-[#A78BFA] flex items-center justify-center shrink-0">
-                      <Calendar className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-display text-xs sm:text-sm font-bold tracking-wider text-[#F8FAFC]">
-                        {hi ? 'दैनिक चुनौती' : 'DAILY CHALLENGE'}
-                      </div>
-                      <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">
-                        {hi ? todayDaily.hindiTitle : todayDaily.title} ·{' '}
-                        <span className={dailyClearedToday ? 'text-[#38BDF8]' : 'text-[#CBD5E1]'}>
-                          {dailyClearedToday
-                            ? hi
-                              ? 'पूर्ण'
-                              : 'Cleared'
-                            : hi
-                              ? 'तैयार'
-                              : 'Active'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-xs font-semibold text-[#38BDF8] shrink-0">
-                    {hi ? 'खोलें' : 'Open'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="mode-card-endless"
-                  onClick={() => {
-                    onClose();
-                    onOpenEndless();
-                  }}
-                  className="p-3.5 rounded-xl bg-[#181A29] hover:bg-[#1E2134] border border-[#38BDF8]/40 hover:border-[#38BDF8]/80 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center shrink-0">
-                      <InfinityIcon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-display text-xs sm:text-sm font-bold tracking-wider text-[#F8FAFC]">
-                        {hi ? 'अनंत सर्वाइवल' : 'ENDLESS SURVIVAL'}
-                      </div>
-                      <div className="text-[11px] text-[#94A3B8] truncate mt-0.5 tabular-nums">
-                        {endlessBestScore > 0
-                          ? `${hi ? 'सर्वश्रेष्ठ' : 'Best'} ${endlessBestScore.toLocaleString()} · ${endlessBestDistance}m`
-                          : hi
-                            ? 'बढ़ते जालों से जीवित रहें'
-                            : 'Survive escalating traps'}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-xs font-semibold text-[#38BDF8] shrink-0">
-                    {hi ? 'खोलें' : 'Open'}
-                  </span>
-                </button>
               </div>
 
               {/* 5 Separated World Selector Cards */}

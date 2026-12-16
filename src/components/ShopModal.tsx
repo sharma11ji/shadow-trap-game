@@ -86,7 +86,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       aria-label={hi ? 'शॉप' : 'Shop'}
       data-testid="shop-modal"
     >
-      <div className={`${UI.panel} max-w-4xl max-h-[90vh]`}>
+      <div className={`${UI.panel} max-w-4xl max-h-[92dvh]`}>
         {/* Minimal Header with Currency Readout */}
         <div className={UI.panelHeader}>
           <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#F8FAFC]">

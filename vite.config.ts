@@ -33,7 +33,7 @@ export default defineConfig(({command}) => {
           theme_color: '#09090F',
           background_color: '#09090F',
           display: 'standalone',
-          orientation: 'any',
+          orientation: 'landscape',
           start_url: base,
           scope: base,
           categories: ['games', 'action'],
