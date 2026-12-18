@@ -531,6 +531,40 @@ export default function App() {
     };
   }, []);
 
+  // Background / tab-switch protection: clear held touch inputs, auto-pause solo gameplay, and suspend Web Audio safely
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        const tb = touchBridgeRef.current;
+        tb.left = false;
+        tb.right = false;
+        tb.down = false;
+        tb.jumpHeld = false;
+        tb.jumpQueued = false;
+        tb.jumpReleaseQueued = false;
+        tb.dashQueued = false;
+        tb.specialQueued = false;
+        tb.cycleSpecialQueued = false;
+        tb.attackHeld = false;
+        tb.attackQueued = false;
+        tb.attackReleaseQueued = false;
+        tb.heavyQueued = false;
+        tb.transformQueued = false;
+        soundEngine.suspend();
+        if (!multiplayerRoom) {
+          setPhase((prev) => (prev === 'playing' ? 'paused' : prev));
+          if (openWorldActive) {
+            setShowOpenWorldPause(true);
+          }
+        }
+      } else {
+        soundEngine.resume();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [multiplayerRoom, openWorldActive]);
+
   const handleInstallAppClick = useCallback(async () => {
     if (pwaInstall.isInstallable) {
       const outcome = await pwaInstall.install();
@@ -1613,22 +1647,6 @@ export default function App() {
     }
   }, [checkAndSyncCloudSave]);
 
-  const handleSignInGuest = useCallback(async (username: string) => {
-    const clean = username.trim() || 'ShadowRunner';
-    localStorage.setItem('shadow_trap_guest_name', clean);
-    let guestUid = localStorage.getItem('shadow_trap_guest_uid') || '';
-    if (!guestUid) {
-      guestUid = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-      localStorage.setItem('shadow_trap_guest_uid', guestUid);
-    }
-    await onlineClient.authenticateAsGuest({
-      username: clean,
-      guestUid,
-      skinId: saveRef.current.selectedSkin,
-      weaponId: saveRef.current.equippedWeapon,
-    });
-  }, []);
-
   const handleSignOut = useCallback(async () => {
     onlineClient.disconnect();
     closeAllSubModals();
@@ -2148,7 +2166,6 @@ export default function App() {
           roomError={roomError}
           onClearRoomError={() => setRoomError(null)}
           onSignInGoogle={handleSignInGoogle}
-          onSignInGuest={handleSignInGuest}
           onSignOut={handleSignOut}
           onUpdateUsername={handleUpdateUsername}
           onManualCloudUpload={handleManualCloudUpload}
@@ -2341,8 +2358,6 @@ export default function App() {
           onInstallApp={() => {
             void handleInstallAppClick();
           }}
-          signedInEmail={authSession.user?.email ?? firebaseEmail}
-          onSignOut={handleSignOut}
           onClose={() => setShowSettingsModal(false)}
         />
       )}

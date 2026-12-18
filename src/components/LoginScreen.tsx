@@ -82,9 +82,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </header>
 
       {/* Main Content: Responsive Two-Column on Landscape Mobile / Centered Stack on Tall Viewports */}
-      <section className="relative z-10 flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col landscape:flex-row md:flex-row items-center justify-center gap-4 sm:gap-8 lg:gap-12 px-2 sm:px-6">
+      <section className="relative z-10 flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col landscape:flex-row md:flex-row items-center justify-center gap-3 sm:gap-7 lg:gap-10 px-2 sm:px-5">
         {/* Visual Character Showcase */}
-        <div className="flex items-center justify-center shrink-0 scale-[0.72] sm:scale-90 lg:scale-100 -my-6 sm:my-0">
+        <div className="flex items-center justify-center shrink-0 scale-[0.65] sm:scale-85 lg:scale-95 -my-8 sm:my-0">
           <AnimatedHeroShowcase
             skin={skin}
             bladeColor={weapon.bladeColor}
@@ -94,13 +94,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
 
         {/* Auth Card */}
-        <div className="w-full max-w-sm rounded-2xl bg-[#12131F]/92 border border-white/[0.09] shadow-[0_24px_64px_rgba(0,0,0,0.72)] p-5 sm:p-7 flex flex-col gap-4 backdrop-blur-md">
-          <div className="flex flex-col items-center text-center gap-2">
-            <MinimalTitleLogoSvg className="w-[186px] sm:w-[220px]" />
-            <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+        <div className="w-full max-w-xs sm:max-w-sm rounded-2xl bg-[#12131F]/92 border border-white/[0.09] shadow-[0_24px_64px_rgba(0,0,0,0.72)] p-4 sm:p-5 flex flex-col gap-3 backdrop-blur-md">
+          <div className="flex flex-col items-center text-center gap-1.5">
+            <MinimalTitleLogoSvg className="w-[156px] sm:w-[196px]" />
+            <p className="text-xs text-[#CBD5E1] leading-snug">
               {hi
-                ? '5 रहस्यमय दुनियाओं और 50 खतरनाक लेवल में अपनी ही छाया से आगे निकलें।'
-                : 'Outrun your own deadly shadow across 5 worlds and 50 treacherous levels.'}
+                ? '5 रहस्यमय दुनियाओं और 50 खतरनाक लेवल में अपनी छाया से आगे निकलें।'
+                : 'Outrun your shadow across 5 worlds and 50 treacherous levels.'}
             </p>
           </div>
 
@@ -108,7 +108,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <div
               role="status"
               data-testid="login-offline-notice"
-              className="p-3 rounded-xl bg-amber-500/12 border border-amber-400/30 flex items-start gap-2.5 text-xs text-amber-200 leading-snug"
+              className="p-2.5 rounded-xl bg-amber-500/12 border border-amber-400/30 flex items-start gap-2 text-xs text-amber-200 leading-snug"
             >
               <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <span>
@@ -123,7 +123,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <div
               role="alert"
               data-testid="login-error-banner"
-              className="p-3 rounded-xl bg-rose-500/12 border border-rose-400/35 flex items-start gap-2.5 text-xs text-rose-200 leading-snug"
+              className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-400/35 flex items-start gap-2 text-xs text-rose-200 leading-snug"
             >
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -135,7 +135,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             disabled={busy || !isOnline}
             data-testid="login-google-btn"
             onClick={() => void onSignInWithGoogle()}
-            className={`${UI.btnPrimary} w-full h-12 text-sm disabled:opacity-55 disabled:cursor-not-allowed`}
+            className={`${UI.btnPrimary} w-full disabled:opacity-55 disabled:cursor-not-allowed`}
           >
             {busy ? (
               <>

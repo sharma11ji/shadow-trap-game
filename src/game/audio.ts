@@ -262,6 +262,23 @@ export class SoundEngine {
     }
   }
 
+  public suspend(): void {
+    this.pauseMusic();
+    this.updateEnvironmentAudio({ windForce: 0, rainIntensity: 0, waterProximity: 0, active: false });
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public resume(): void {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+    if (this.musicPlaying && this.musicEnabled && this.musicVolume > 0.01 && this.musicTimer === null) {
+      this.startMusicLoop();
+    }
+  }
+
   private startMusicLoop(): void {
     if (typeof window === 'undefined') return;
     if (this.musicTimer !== null) {

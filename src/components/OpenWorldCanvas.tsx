@@ -210,13 +210,33 @@ export const OpenWorldCanvas: React.FC<OpenWorldCanvasProps> = ({
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') holdRef.current.jumpHeld = false;
     };
 
+    const clearHoldInputs = () => {
+      holdRef.current = { left: false, right: false, up: false, down: false, jumpHeld: false };
+      pulseQueueRef.current = [];
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearHoldInputs();
+        accumulator = 0;
+      } else {
+        lastTime = performance.now();
+        accumulator = 0;
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', clearHoldInputs);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     let alive = true;
     let isRunningLoop = false;
     let rafId = 0;
     let lastTime = performance.now();
+    let accumulator = 0;
+    const FIXED_DT = 1 / 60;
+    const MAX_SUBSTEPS = 4;
     let hudAccum = 0;
     let syncAccum = 0;
     let frameCount = 0;
@@ -232,6 +252,7 @@ export const OpenWorldCanvas: React.FC<OpenWorldCanvasProps> = ({
       lastTime = now;
 
       if (pausedRef.current) {
+        accumulator = 0;
         // Draw one clean paused frame and stop rAF completely until unpaused
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         renderOpenWorldFrame(ctx, sim, viewW, viewH, remotePlayersRef.current);
@@ -256,21 +277,50 @@ export const OpenWorldCanvas: React.FC<OpenWorldCanvasProps> = ({
         perfWindowStart = now;
       }
 
-      const input = createEmptyOpenWorldInput();
-      input.left = holdRef.current.left;
-      input.right = holdRef.current.right;
-      input.down = holdRef.current.down;
-      input.jumpHeld = holdRef.current.jumpHeld;
+      const baseInput = createEmptyOpenWorldInput();
+      baseInput.left = holdRef.current.left;
+      baseInput.right = holdRef.current.right;
+      baseInput.down = holdRef.current.down;
+      baseInput.jumpHeld = holdRef.current.jumpHeld;
 
+      const hasPulses = pulseQueueRef.current.length > 0;
       while (pulseQueueRef.current.length > 0) {
         const action = pulseQueueRef.current.shift()!;
-        input[action] = true;
+        baseInput[action] = true;
       }
 
-      stepOpenWorldSimulation(sim, input, dt);
+      accumulator = Math.min(FIXED_DT * MAX_SUBSTEPS, accumulator + dt);
+      let substeps = 0;
+      let usedPulses = false;
+      let collectedEvents: typeof sim.events = [];
 
-      if (sim.events.length > 0) {
-        soundEngine.playEvents(sim.events);
+      while (accumulator >= FIXED_DT - 1e-6 && substeps < MAX_SUBSTEPS) {
+        const stepInput = usedPulses
+          ? {
+              ...createEmptyOpenWorldInput(),
+              left: baseInput.left,
+              right: baseInput.right,
+              down: baseInput.down,
+              jumpHeld: baseInput.jumpHeld,
+            }
+          : baseInput;
+        stepOpenWorldSimulation(sim, stepInput, FIXED_DT);
+        if (sim.events.length > 0) {
+          for (const ev of sim.events) collectedEvents.push(ev);
+        }
+        usedPulses = true;
+        accumulator = Math.max(0, accumulator - FIXED_DT);
+        substeps++;
+      }
+
+      if (substeps === 0 && hasPulses) {
+        stepOpenWorldSimulation(sim, baseInput, FIXED_DT);
+        if (sim.events.length > 0) collectedEvents = [...sim.events];
+        accumulator = 0;
+      }
+
+      if (collectedEvents.length > 0) {
+        soundEngine.playEvents(collectedEvents);
       }
 
       // Update region music if zone transitioned to a different region
@@ -329,6 +379,7 @@ export const OpenWorldCanvas: React.FC<OpenWorldCanvasProps> = ({
     const startLoop = () => {
       if (!alive || isRunningLoop) return;
       lastTime = performance.now();
+      accumulator = 0;
       isRunningLoop = true;
       rafId = requestAnimationFrame(loop);
     };
@@ -346,6 +397,8 @@ export const OpenWorldCanvas: React.FC<OpenWorldCanvasProps> = ({
       mount.removeEventListener('shadowtrap-ow-kick', startLoop);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', clearHoldInputs);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       canvasHandleRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -354,12 +407,12 @@ export const OpenWorldCanvas: React.FC<OpenWorldCanvasProps> = ({
   return (
     <div
       ref={mountRef}
-      className="fixed inset-0 w-full h-full bg-[#081016] overflow-hidden"
+      className="fixed inset-0 w-full h-full bg-[#081016] overflow-hidden gameplay-surface"
     >
       <canvas
         ref={canvasRef}
         data-testid="open-world-canvas"
-        className="block w-full h-full select-none touch-none"
+        className="block w-full h-full gameplay-surface"
       />
     </div>
   );

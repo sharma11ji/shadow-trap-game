@@ -52,17 +52,17 @@ export const GameModals: React.FC<GameModalsProps> = ({
         aria-label={hi ? 'पॉज़' : 'Paused'}
         data-testid="pause-modal"
       >
-        <div className={`${UI.panel} max-w-xs max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}>
-          <div className="text-center mb-5">
-            <h2 className="font-display text-2xl font-bold tracking-wider text-[#F8FAFC]">
+        <div className={`${UI.panel} max-w-xs max-h-[92dvh] overflow-y-auto p-4 sm:p-5`}>
+          <div className="text-center mb-4">
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#F8FAFC]">
               {hi ? 'पॉज़' : 'PAUSED'}
             </h2>
-            <p className="text-xs text-[#94A3B8] mt-1 tabular-nums">
+            <p className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
               {worldName} · {hi ? `लेवल ${levelNumber}` : `Level ${levelNumber}`}
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
             <button
               type="button"
               data-testid="pause-resume-btn"
@@ -123,7 +123,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         aria-label={hi ? 'जीत' : 'Victory'}
         data-testid="victory-modal"
       >
-        <div className={`${UI.panel} max-w-sm max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}>
+        <div className={`${UI.panel} max-w-sm max-h-[92dvh] overflow-y-auto p-4 sm:p-5`}>
           <div className="text-center">
             <div className="text-xs font-medium text-[#38BDF8] tabular-nums">
               {isDailyRun
@@ -132,7 +132,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   : 'Daily Challenge'
                 : `${runSnapshot.worldName} · ${hi ? `लेवल ${runSnapshot.levelNumber}` : `Level ${runSnapshot.levelNumber}`}`}
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#F8FAFC] mt-1">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] mt-0.5">
               {isDailyRun
                 ? hi
                   ? 'चुनौती पूर्ण'
@@ -149,18 +149,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
             {showRecordBanner && (
               <div
                 data-testid="personal-record-banner"
-                className="mt-3 px-3 py-2 rounded-xl bg-[#1D1C31] border border-[#38BDF8]/45 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#38BDF8]"
+                className="mt-2.5 px-3 py-1.5 rounded-xl bg-[#1D1C31] border border-[#38BDF8]/45 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#38BDF8]"
               >
                 <Trophy className="w-3.5 h-3.5" />
                 <span>{hi ? 'नया व्यक्तिगत रिकॉर्ड' : 'New Personal Record'}</span>
               </div>
             )}
 
-            <div className="flex items-center justify-center gap-2 mt-4" aria-label={`${stars} of 3 stars`}>
+            <div className="flex items-center justify-center gap-2 mt-3" aria-label={`${stars} of 3 stars`}>
               {[1, 2, 3].map((idx) => (
                 <Star
                   key={idx}
-                  className={`w-7 h-7 ${
+                  className={`w-6 h-6 ${
                     idx <= stars ? 'text-[#38BDF8] fill-[#38BDF8]' : 'text-[#282B40]'
                   }`}
                 />
@@ -168,8 +168,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-2.5 text-center">
-            <div className="p-3 rounded-xl bg-[#181A29] border border-white/[0.06]">
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <div className="p-2.5 rounded-xl bg-[#181A29] border border-white/[0.06]">
               <div className="text-[11px] text-[#94A3B8]">{hi ? 'समय' : 'Time'}</div>
               <div className="text-base font-bold text-[#F8FAFC] tabular-nums mt-0.5">
                 {runSnapshot.clearTime.toFixed(1)}s
@@ -234,7 +234,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             </div>
           )}
 
-          <div className="mt-6 flex flex-col gap-2.5">
+          <div className="mt-4 flex flex-col gap-2">
             {runSnapshot.gameMode === 'campaign' && !isDailyRun && !runSnapshot.isGrandVictory ? (
               <button
                 type="button"
@@ -291,7 +291,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         onClick={onRestart}
       >
         <div
-          className={`${UI.panel} max-w-sm max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}
+          className={`${UI.panel} max-w-sm max-h-[92dvh] overflow-y-auto p-4 sm:p-5`}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="text-center">
@@ -306,7 +306,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   : 'Endless Survival'
                 : `${runSnapshot.worldName} · ${hi ? `लेवल ${runSnapshot.levelNumber}` : `Level ${runSnapshot.levelNumber}`}`}
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#F8FAFC] mt-1">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] mt-0.5">
               {isEndless
                 ? hi
                   ? 'रन पूर्ण'
@@ -406,7 +406,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             </div>
           )}
 
-          <div className="mt-6 flex flex-col gap-2.5">
+          <div className="mt-4 flex flex-col gap-2">
             <button
               type="button"
               data-start="true"
@@ -475,15 +475,15 @@ export const OpenWorldPauseModal: React.FC<OpenWorldPauseModalProps> = ({
       aria-label={hi ? 'पॉज़' : 'Paused'}
       data-testid="ow-pause-modal"
     >
-      <div className={`${UI.panel} max-w-xs max-h-[92dvh] overflow-y-auto p-5 sm:p-6`}>
-        <div className="text-center mb-5">
-          <h2 className="font-display text-2xl font-bold tracking-wider text-[#F8FAFC]">
+      <div className={`${UI.panel} max-w-xs max-h-[92dvh] overflow-y-auto p-4 sm:p-5`}>
+        <div className="text-center mb-4">
+          <h2 className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#F8FAFC]">
             {hi ? 'पॉज़' : 'PAUSED'}
           </h2>
-          <p className="text-xs text-[#94A3B8] mt-1 truncate">{zoneName}</p>
+          <p className="text-xs text-[#94A3B8] mt-0.5 truncate">{zoneName}</p>
         </div>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           <button
             type="button"
             onClick={onResume}

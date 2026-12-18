@@ -45,7 +45,30 @@ import {
   validateLeaderboardSubmission,
 } from './src/server/gameLogic';
 
-const PORT = Number(process.env.PORT) || 3000;
+function resolveServerPort(): number {
+  const portArgIdx = process.argv.indexOf('--port');
+  if (portArgIdx !== -1 && process.argv[portArgIdx + 1]) {
+    const parsed = Number(process.argv[portArgIdx + 1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const portEqArg = process.argv.find((arg) => arg.startsWith('--port='));
+  if (portEqArg) {
+    const parsed = Number(portEqArg.split('=')[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  if (Number.isFinite(envPort) && envPort > 0 && envPort !== nginxPort) {
+    return envPort;
+  }
+  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT);
+  if (Number.isFinite(defaultAppPort) && defaultAppPort > 0) {
+    return defaultAppPort;
+  }
+  return 3000;
+}
+
+const PORT = resolveServerPort();
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
@@ -1428,13 +1451,68 @@ async function startServer(): Promise<void> {
   // -------------------------------------------------------------------------
   // Vite Dev Middleware or Static Production Assets
   // -------------------------------------------------------------------------
+  let viteMiddlewares: ((req: Request, res: Response, next: NextFunction) => void) | null = null;
+  let viteInitError: unknown = null;
+  const viteReadyPromise = !IS_PROD
+    ? import('vite')
+        .then(({ createServer: createViteServer }) =>
+          createViteServer({
+            server: {
+              middlewareMode: true,
+              hmr: false,
+              ws: false,
+              watch: null,
+            },
+            appType: 'spa',
+            plugins: [
+              {
+                name: 'disable-vite-hmr-client-ws',
+                enforce: 'post',
+                transform(code, id) {
+                  const normalizedId = id.split('?')[0].replace(/\\/g, '/');
+                  if (normalizedId.endsWith('/vite/dist/client/client.mjs')) {
+                    return {
+                      code: code.replace(
+                        /const transport = normalizeModuleRunnerTransport\(\(\(\) => \{[\s\S]*?\}\)\(\)\);/,
+                        'const transport = normalizeModuleRunnerTransport({ connect() {}, disconnect() {}, send() {} });',
+                      ),
+                      map: null,
+                    };
+                  }
+                  return null;
+                },
+              },
+            ],
+          }),
+        )
+        .then((vite) => {
+          viteMiddlewares = vite.middlewares as unknown as (
+            req: Request,
+            res: Response,
+            next: NextFunction,
+          ) => void;
+        })
+        .catch((err) => {
+          viteInitError = err;
+          console.error('Fatal Vite dev middleware initialization error:', err);
+        })
+    : Promise.resolve();
+
   if (!IS_PROD) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
-      appType: 'spa',
+    app.use(async (req, res, next) => {
+      if (!viteMiddlewares) {
+        await viteReadyPromise;
+      }
+      if (viteInitError) {
+        next(viteInitError);
+        return;
+      }
+      if (viteMiddlewares) {
+        viteMiddlewares(req, res, next);
+        return;
+      }
+      next();
     });
-    app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));

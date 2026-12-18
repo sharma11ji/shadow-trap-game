@@ -93,43 +93,43 @@ export const GameModesModal: React.FC<GameModesModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#050A0F]/88"
+      className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-[#050A0F]/88"
       role="dialog"
       aria-modal="true"
       aria-label="Game Modes Hub"
     >
-      <div className="w-full max-w-5xl max-h-[90vh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.84)] overflow-hidden">
+      <div className="w-full max-w-5xl max-h-[92dvh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.84)] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1D313E]">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#1D313E]">
           <div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F8FAFC] tracking-wide">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] tracking-wide">
               {hi ? 'गेम मोड्स और गुप्त चुनौतियाँ' : 'Game Modes & Secret Trials'}
             </h2>
             <p className="text-xs text-[#94A9B8] mt-0.5">
               {hi
-                ? 'सर्वाइवल वेव्स, घोस्ट रीप्ले टाइम अटैक, 10 शैडो चैलेंज और गुप्त अंतिम बॉस'
-                : 'Endless Survival Waves, Ghost Time Attack, 10 Shadow Challenges & Level 51 Secret Boss'}
+                ? 'सर्वाइवल वेव्स, घोस्ट टाइम अटैक, 10 शैडो चैलेंज और गुप्त अंतिम बॉस'
+                : 'Survival Waves, Ghost Time Attack, 10 Shadow Challenges & Level 51 Boss'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close game modes"
-            className="w-10 h-10 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Strip */}
-        <div className="flex items-center gap-1.5 px-6 py-3 bg-[#091219] border-b border-[#1A2D39] overflow-x-auto">
+        <div className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 bg-[#091219] border-b border-[#1A2D39] overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               data-testid={`modes-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === tab.id
                   ? 'bg-[#F4B942] text-[#091117]'
                   : 'bg-[#11202B] text-[#B0C4D1] hover:text-white hover:bg-[#182D3B]'
@@ -142,10 +142,10 @@ export const GameModesModal: React.FC<GameModesModalProps> = ({
         </div>
 
         {/* Tab Body */}
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1">
           {/* SPECIAL & BOSS TRAP TRIALS */}
           {activeTab === 'special_trials' && (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-5">
               {/* 4 Boss-Style Trap Encounters */}
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -282,18 +282,18 @@ export const GameModesModal: React.FC<GameModesModalProps> = ({
           {/* SURVIVAL MODE */}
           {activeTab === 'survival' && (
             <div className="flex flex-col gap-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-[#11212D] border border-[#233B4B]">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl bg-[#11212D] border border-[#233B4B]">
                   <div className="text-xs text-[#94A9B8]">{hi ? 'सर्वश्रेष्ठ वेव' : 'Best Wave'}</div>
-                  <div className="font-display text-3xl font-extrabold text-[#F4B942] tabular-nums mt-1">
+                  <div className="font-display text-xl font-extrabold text-[#F4B942] tabular-nums mt-0.5">
                     {save.survivalBestWave}
                   </div>
                 </div>
-                <div className="p-4 rounded-xl bg-[#11212D] border border-[#233B4B]">
+                <div className="p-3.5 rounded-xl bg-[#11212D] border border-[#233B4B]">
                   <div className="text-xs text-[#94A9B8]">
                     {hi ? 'सर्वाधिक दुश्मन पराजित' : 'Best Kills in One Run'}
                   </div>
-                  <div className="font-display text-3xl font-extrabold text-[#FDA4AF] tabular-nums mt-1">
+                  <div className="font-display text-xl font-extrabold text-[#FDA4AF] tabular-nums mt-0.5">
                     {save.survivalBestKills}
                   </div>
                 </div>
@@ -535,7 +535,7 @@ export const GameModesModal: React.FC<GameModesModalProps> = ({
                           : `LEVEL ${SECRET_BOSS_LEVEL} · SECRET FINAL BOSS`}
                       </span>
                     </div>
-                    <h3 className="font-display text-xl sm:text-2xl font-bold text-[#FEF3C7] mt-1">
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-[#FEF3C7] mt-0.5">
                       {hi ? 'प्राचीन शिल्पी (The Ancient Architect)' : 'The Ancient Architect'}
                     </h3>
                     <p className="text-xs text-[#CBD5E1] mt-1 max-w-xl leading-relaxed">

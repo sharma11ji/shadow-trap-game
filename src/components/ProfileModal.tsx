@@ -175,11 +175,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1">
           {activeTab === 'stats' && (
-            <div className="flex flex-col gap-4 sm:gap-5">
+            <div className="flex flex-col gap-3.5">
               {/* Hero Summary Row */}
-              <div className={`${UI.card} p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+              <div className={`${UI.card} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#10111C] flex items-center justify-center shrink-0">
                     <SkinPortrait skin={skin} size={52} />
@@ -217,9 +217,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   { label: hi ? 'शत्रु पराजित' : 'Defeated', value: save.stats.enemiesDefeated },
                   { label: hi ? 'सर्वोच्च कॉम्बो' : 'Max Combo', value: `${save.stats.maxCombo}×` },
                 ].map((stat) => (
-                  <div key={stat.label} className={`${UI.card} p-4 text-center`}>
+                  <div key={stat.label} className={`${UI.card} p-3 text-center`}>
                     <div className="text-xs text-[#94A3B8]">{stat.label}</div>
-                    <div className="font-display text-2xl font-bold text-[#F8FAFC] tabular-nums mt-1">
+                    <div className="font-display text-xl font-bold text-[#F8FAFC] tabular-nums mt-0.5">
                       {stat.value}
                     </div>
                   </div>

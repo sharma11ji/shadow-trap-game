@@ -70,45 +70,45 @@ export const EndlessSurvivalModal: React.FC<EndlessSurvivalModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-4">
+        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-3.5">
           {/* Personal Best Stats Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3.5 rounded-xl bg-[#181A29] border border-white/[0.07]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="p-3 rounded-xl bg-[#181A29] border border-white/[0.07]">
               <div className="text-[11px] text-[#94A3B8]">
                 {hi ? 'सर्वोच्च स्कोर' : 'Highest Score'}
               </div>
               <div
                 data-testid="endless-best-score"
-                className="font-display text-xl font-bold text-[#38BDF8] tabular-nums mt-0.5"
+                className="font-display text-lg sm:text-xl font-bold text-[#38BDF8] tabular-nums mt-0.5"
               >
                 {bestScore.toLocaleString()}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#181A29] border border-white/[0.07]">
+            <div className="p-3 rounded-xl bg-[#181A29] border border-white/[0.07]">
               <div className="text-[11px] text-[#94A3B8]">
                 {hi ? 'सर्वश्रेष्ठ दूरी' : 'Best Distance'}
               </div>
               <div
                 data-testid="endless-best-distance"
-                className="font-display text-xl font-bold text-[#F8FAFC] tabular-nums mt-0.5"
+                className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] tabular-nums mt-0.5"
               >
                 {bestDistance}m
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#181A29] border border-white/[0.07]">
+            <div className="p-3 rounded-xl bg-[#181A29] border border-white/[0.07]">
               <div className="text-[11px] text-[#94A3B8]">
                 {hi ? 'सर्वश्रेष्ठ समय' : 'Best Time'}
               </div>
-              <div className="font-display text-xl font-bold text-[#A78BFA] tabular-nums mt-0.5">
+              <div className="font-display text-lg sm:text-xl font-bold text-[#A78BFA] tabular-nums mt-0.5">
                 {bestTime.toFixed(1)}s
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#181A29] border border-white/[0.07]">
+            <div className="p-3 rounded-xl bg-[#181A29] border border-white/[0.07]">
               <div className="text-[11px] text-[#94A3B8]">{hi ? 'कुल रन' : 'Total Runs'}</div>
-              <div className="font-display text-xl font-bold text-[#CBD5E1] tabular-nums mt-0.5">
+              <div className="font-display text-lg sm:text-xl font-bold text-[#CBD5E1] tabular-nums mt-0.5">
                 {totalRuns}
               </div>
             </div>

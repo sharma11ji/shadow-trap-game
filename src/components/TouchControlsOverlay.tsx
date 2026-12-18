@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUp, ChevronLeft, ChevronRight, Sparkles, Sword, Zap } from 'lucide-react';
 import type { TouchControlMargin, TouchControlStyle } from '../game/types';
+import { soundEngine } from '../game/audio';
+import { computeCompactTouchLayout } from '../services/touchLayout';
 
 export interface TouchControlCallbacks {
   onMoveLeft: (active: boolean) => void;
@@ -24,6 +26,32 @@ interface TouchControlsOverlayProps {
   callbacks: TouchControlCallbacks;
 }
 
+const CIRCLE_IDLE =
+  'rounded-full bg-[#090B12]/46 border border-white/22 text-white shadow-[0_2px_10px_rgba(0,0,0,0.45)] flex items-center justify-center pointer-events-none transition-all duration-75';
+
+const JUMP_IDLE =
+  'rounded-full bg-[#090B12]/50 border border-white/30 text-white shadow-[0_2px_12px_rgba(0,0,0,0.48)] flex items-center justify-center pointer-events-none transition-all duration-75';
+
+const CIRCLE_ACTIVE =
+  'rounded-full bg-[#7C3AED]/48 border border-[#A78BFA] text-white shadow-[0_0_10px_rgba(124,58,237,0.34)] scale-[0.92] flex items-center justify-center pointer-events-none transition-all duration-75';
+
+const SPECIAL_READY =
+  'rounded-full bg-[#7C3AED]/30 border border-[#A78BFA]/85 text-white shadow-[0_0_10px_rgba(124,58,237,0.28)] flex items-center justify-center pointer-events-none transition-all duration-75';
+
+const CIRCLE_COOLDOWN =
+  'rounded-full bg-[#090B12]/32 border border-white/12 text-white/60 flex items-center justify-center pointer-events-none transition-all duration-75';
+
+const HIT_WRAPPER =
+  'bg-transparent border-0 p-0 rounded-full flex items-center justify-center touch-none select-none cursor-pointer focus:outline-none';
+
+function capturePointerSafe(el: HTMLElement, pointerId: number): void {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    // ignore synthetic pointer events
+  }
+}
+
 export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
   styleMode,
   scale,
@@ -37,58 +65,244 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
   callbacks,
 }) => {
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [joystickActive, setJoystickActive] = useState(false);
   const [leftPressed, setLeftPressed] = useState(false);
   const [rightPressed, setRightPressed] = useState(false);
   const [jumpPressed, setJumpPressed] = useState(false);
   const [attackPressed, setAttackPressed] = useState(false);
+  const [dashPressed, setDashPressed] = useState(false);
+  const [specialPressed, setSpecialPressed] = useState(false);
+
+  const callbacksRef = useRef<TouchControlCallbacks>(callbacks);
+  callbacksRef.current = callbacks;
+
   const joystickPointerIdRef = useRef<number | null>(null);
   const joystickCenterRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const leftPointerIdRef = useRef<number | null>(null);
+  const rightPointerIdRef = useRef<number | null>(null);
+  const attackPointerIdRef = useRef<number | null>(null);
+  const jumpPointerIdRef = useRef<number | null>(null);
+  const dashPointerIdRef = useRef<number | null>(null);
+  const specialPointerIdRef = useRef<number | null>(null);
 
-  const [viewportFactor, setViewportFactor] = useState(1);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() =>
+    typeof window !== 'undefined'
+      ? { w: window.innerWidth, h: window.innerHeight }
+      : { w: 844, h: 390 },
+  );
 
   useEffect(() => {
-    const computeFactor = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      if (h < 420) {
-        setViewportFactor(0.84);
-      } else if (w < 410) {
-        setViewportFactor(0.88);
-      } else {
-        setViewportFactor(1);
-      }
+    const syncViewport = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
-    computeFactor();
-    window.addEventListener('resize', computeFactor);
-    return () => window.removeEventListener('resize', computeFactor);
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+    };
   }, []);
 
-  const clampedScale = Math.max(0.72, Math.min(1.22, scale * viewportFactor));
-  const clampedOpacity = Math.max(0.45, Math.min(1, opacity));
-  const btnPx = Math.round(54 * clampedScale);
-  const gapPx = Math.round(13 * clampedScale);
-  const joySize = Math.round(106 * clampedScale);
-  const knobSize = Math.round(44 * clampedScale);
-  const maxRadius = Math.round(29 * clampedScale);
+  const releaseAll = useCallback(() => {
+    joystickPointerIdRef.current = null;
+    leftPointerIdRef.current = null;
+    rightPointerIdRef.current = null;
+    attackPointerIdRef.current = null;
+    jumpPointerIdRef.current = null;
+    dashPointerIdRef.current = null;
+    specialPointerIdRef.current = null;
+    setKnobOffset({ x: 0, y: 0 });
+    setJoystickActive(false);
+    setLeftPressed(false);
+    setRightPressed(false);
+    setAttackPressed(false);
+    setJumpPressed(false);
+    setDashPressed(false);
+    setSpecialPressed(false);
+    callbacksRef.current.onMoveLeft(false);
+    callbacksRef.current.onMoveRight(false);
+    callbacksRef.current.onAttack(false);
+    callbacksRef.current.onJump(false);
+  }, []);
 
-  const padBottom =
-    margin === 'compact'
-      ? 'max(14px, env(safe-area-inset-bottom))'
-      : margin === 'wide'
-        ? 'max(30px, env(safe-area-inset-bottom))'
-        : 'max(22px, env(safe-area-inset-bottom))';
-  const padX =
-    margin === 'compact'
-      ? 'max(16px, env(safe-area-inset-left))'
-      : margin === 'wide'
-        ? 'max(36px, env(safe-area-inset-left))'
-        : 'max(24px, env(safe-area-inset-left))';
-  const padRight =
-    margin === 'compact'
-      ? 'max(16px, env(safe-area-inset-right))'
-      : margin === 'wide'
-        ? 'max(36px, env(safe-area-inset-right))'
-        : 'max(24px, env(safe-area-inset-right))';
+  const releaseJoystick = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      joystickPointerIdRef.current !== null &&
+      joystickPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (joystickPointerIdRef.current === null && pointerId !== undefined) return;
+    joystickPointerIdRef.current = null;
+    setKnobOffset({ x: 0, y: 0 });
+    setJoystickActive(false);
+    setLeftPressed(false);
+    setRightPressed(false);
+    callbacksRef.current.onMoveLeft(false);
+    callbacksRef.current.onMoveRight(false);
+  }, []);
+
+  const releaseLeft = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      leftPointerIdRef.current !== null &&
+      leftPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (leftPointerIdRef.current === null && pointerId !== undefined) return;
+    leftPointerIdRef.current = null;
+    setLeftPressed(false);
+    callbacksRef.current.onMoveLeft(false);
+  }, []);
+
+  const releaseRight = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      rightPointerIdRef.current !== null &&
+      rightPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (rightPointerIdRef.current === null && pointerId !== undefined) return;
+    rightPointerIdRef.current = null;
+    setRightPressed(false);
+    callbacksRef.current.onMoveRight(false);
+  }, []);
+
+  const releaseAttack = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      attackPointerIdRef.current !== null &&
+      attackPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (attackPointerIdRef.current === null && pointerId !== undefined) return;
+    attackPointerIdRef.current = null;
+    setAttackPressed(false);
+    callbacksRef.current.onAttack(false);
+  }, []);
+
+  const releaseJump = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      jumpPointerIdRef.current !== null &&
+      jumpPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (jumpPointerIdRef.current === null && pointerId !== undefined) return;
+    jumpPointerIdRef.current = null;
+    setJumpPressed(false);
+    callbacksRef.current.onJump(false);
+  }, []);
+
+  const releaseDash = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      dashPointerIdRef.current !== null &&
+      dashPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (dashPointerIdRef.current === null && pointerId !== undefined) return;
+    dashPointerIdRef.current = null;
+    setDashPressed(false);
+  }, []);
+
+  const releaseSpecial = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      specialPointerIdRef.current !== null &&
+      specialPointerIdRef.current !== pointerId
+    ) {
+      return;
+    }
+    if (specialPointerIdRef.current === null && pointerId !== undefined) return;
+    specialPointerIdRef.current = null;
+    setSpecialPressed(false);
+  }, []);
+
+  // Prevent stuck touch inputs across global pointer releases, blur, tab switch, or unmount
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) releaseAll();
+    };
+    const onGlobalPointerEnd = (e: PointerEvent) => {
+      const pid = e.pointerId;
+      if (joystickPointerIdRef.current === pid) releaseJoystick(pid);
+      if (leftPointerIdRef.current === pid) releaseLeft(pid);
+      if (rightPointerIdRef.current === pid) releaseRight(pid);
+      if (attackPointerIdRef.current === pid) releaseAttack(pid);
+      if (jumpPointerIdRef.current === pid) releaseJump(pid);
+      if (dashPointerIdRef.current === pid) releaseDash(pid);
+      if (specialPointerIdRef.current === pid) releaseSpecial(pid);
+    };
+    window.addEventListener('blur', releaseAll);
+    window.addEventListener('pagehide', releaseAll);
+    window.addEventListener('pointerup', onGlobalPointerEnd, true);
+    window.addEventListener('pointercancel', onGlobalPointerEnd, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', releaseAll);
+      window.removeEventListener('pagehide', releaseAll);
+      window.removeEventListener('pointerup', onGlobalPointerEnd, true);
+      window.removeEventListener('pointercancel', onGlobalPointerEnd, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+      releaseAll();
+    };
+  }, [
+    releaseAll,
+    releaseJoystick,
+    releaseLeft,
+    releaseRight,
+    releaseAttack,
+    releaseJump,
+    releaseDash,
+    releaseSpecial,
+  ]);
+
+  // Ensure switching between button and joystick modes releases any held directional pointer
+  useEffect(() => {
+    releaseJoystick();
+    releaseLeft();
+    releaseRight();
+  }, [styleMode, releaseJoystick, releaseLeft, releaseRight]);
+
+  const layout = computeCompactTouchLayout({
+    viewportWidth: viewport.w,
+    viewportHeight: viewport.h,
+    userScale: scale,
+    margin,
+  });
+
+  const clampedOpacity = Math.max(0.45, Math.min(1, opacity));
+  const {
+    buttonSizePx: btnPx,
+    jumpButtonSizePx: jumpPx,
+    secondaryButtonSizePx: secPx,
+    hitPaddingPx: hitPad,
+    leftHitGapPx,
+    iconSizePx,
+    jumpIconSizePx,
+    secondaryIconSizePx,
+    joystickSizePx: joySize,
+    knobSizePx: knobSize,
+    joystickMaxRadiusPx: maxRadius,
+    rightClusterWidthPx,
+    rightClusterHeightPx,
+    jumpOffset,
+    attackOffset,
+    dashOffset,
+    specialOffset,
+  } = layout;
+
+  const btnHitPx = btnPx + hitPad * 2;
+  const jumpHitPx = jumpPx + hitPad * 2;
+  const secHitPx = secPx + hitPad * 2;
 
   const updateJoystickFromPoint = useCallback(
     (clientX: number, clientY: number) => {
@@ -106,36 +320,36 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
       const movingRight = nx > deadzone;
       setLeftPressed(movingLeft);
       setRightPressed(movingRight);
-      callbacks.onMoveLeft(movingLeft);
-      callbacks.onMoveRight(movingRight);
+      callbacksRef.current.onMoveLeft(movingLeft);
+      callbacksRef.current.onMoveRight(movingRight);
     },
-    [callbacks, maxRadius],
+    [maxRadius],
   );
 
-  const releaseJoystick = useCallback(() => {
-    joystickPointerIdRef.current = null;
-    setKnobOffset({ x: 0, y: 0 });
-    setLeftPressed(false);
-    setRightPressed(false);
-    callbacks.onMoveLeft(false);
-    callbacks.onMoveRight(false);
-  }, [callbacks]);
-
-  const iconSize = Math.round(21 * clampedScale);
+  const dashOnCooldown = dashCooldown > 0.05;
+  const specialOnCooldown = specialCooldown > 0.05;
 
   return (
     <div
       data-testid="mobile-touch-controls"
-      className="fixed inset-x-0 bottom-0 z-20 flex items-end justify-between pointer-events-none select-none"
+      data-device-class={layout.deviceClass}
+      onContextMenu={(e) => e.preventDefault()}
+      className="fixed inset-x-0 bottom-0 z-20 flex items-end justify-between pointer-events-none gameplay-surface"
       style={{
-        paddingBottom: padBottom,
-        paddingLeft: padX,
-        paddingRight: padRight,
+        paddingBottom: layout.padBottomCss,
+        paddingLeft: layout.padLeftCss,
+        paddingRight: layout.padRightCss,
         opacity: clampedOpacity,
+        WebkitTouchCallout: 'none',
       }}
     >
-      {/* BOTTOM LEFT: Virtual Joystick OR Two Movement Buttons */}
-      <div className="pointer-events-auto flex items-center" style={{ gap: `${gapPx}px` }}>
+      {/* BOTTOM-LEFT: Compact Circular Movement Controls or Virtual Joystick */}
+      <div
+        className="pointer-events-auto flex items-center touch-none select-none"
+        style={{ gap: styleMode === 'joystick' ? 0 : `${leftHitGapPx}px` }}
+        role="group"
+        aria-label="Movement Controls"
+      >
         {styleMode === 'joystick' ? (
           <div
             data-testid="touch-joystick"
@@ -143,8 +357,10 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
             aria-label="Movement Joystick"
             onPointerDown={(e) => {
               e.preventDefault();
-              e.currentTarget.setPointerCapture(e.pointerId);
+              soundEngine.unlock();
+              capturePointerSafe(e.currentTarget, e.pointerId);
               joystickPointerIdRef.current = e.pointerId;
+              setJoystickActive(true);
               const rect = e.currentTarget.getBoundingClientRect();
               joystickCenterRef.current = {
                 x: rect.left + rect.width / 2,
@@ -157,20 +373,21 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
               e.preventDefault();
               updateJoystickFromPoint(e.clientX, e.clientY);
             }}
-            onPointerUp={(e) => {
-              if (joystickPointerIdRef.current !== e.pointerId) return;
-              releaseJoystick();
-            }}
-            onPointerCancel={(e) => {
-              if (joystickPointerIdRef.current !== e.pointerId) return;
-              releaseJoystick();
-            }}
-            className="relative rounded-full bg-[#12131F]/80 border border-white/[0.14] shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center touch-none"
+            onPointerUp={(e) => releaseJoystick(e.pointerId)}
+            onPointerCancel={(e) => releaseJoystick(e.pointerId)}
+            onLostPointerCapture={() => releaseJoystick()}
+            className={`relative rounded-full bg-[#090B12]/44 border shadow-[0_2px_12px_rgba(0,0,0,0.48)] flex items-center justify-center touch-none transition-colors duration-75 ${
+              joystickActive ? 'border-[#A78BFA]/75' : 'border-white/22'
+            }`}
             style={{ width: `${joySize}px`, height: `${joySize}px` }}
           >
-            <div className="absolute inset-3 rounded-full border border-white/[0.06] pointer-events-none" />
+            <div className="absolute inset-2.5 rounded-full border border-white/10 pointer-events-none" />
             <div
-              className="rounded-full bg-[#1F2235] border border-[#7C3AED]/70 shadow-md pointer-events-none transition-transform duration-75"
+              className={`rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.45)] pointer-events-none transition-transform duration-75 ${
+                joystickActive
+                  ? 'bg-[#7C3AED]/55 border-[#A78BFA]'
+                  : 'bg-white/20 border-white/60'
+              }`}
               style={{
                 width: `${knobSize}px`,
                 height: `${knobSize}px`,
@@ -182,209 +399,275 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
           <>
             <button
               type="button"
+              tabIndex={-1}
               data-testid="touch-move-left"
+              data-pressed={leftPressed ? 'true' : 'false'}
+              data-visual-size={btnPx}
               aria-label="Move Left"
               onPointerDown={(e) => {
                 e.preventDefault();
-                try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                } catch {
-                  // ignore synthetic pointer events
+                soundEngine.unlock();
+                capturePointerSafe(e.currentTarget, e.pointerId);
+                leftPointerIdRef.current = e.pointerId;
+                if (rightPointerIdRef.current === e.pointerId) {
+                  releaseRight(e.pointerId);
                 }
                 setLeftPressed(true);
-                callbacks.onMoveLeft(true);
+                callbacksRef.current.onMoveLeft(true);
               }}
-              onPointerUp={() => {
-                setLeftPressed(false);
-                callbacks.onMoveLeft(false);
-              }}
-              onPointerCancel={() => {
-                setLeftPressed(false);
-                callbacks.onMoveLeft(false);
-              }}
-              onLostPointerCapture={() => {
-                setLeftPressed(false);
-                callbacks.onMoveLeft(false);
-              }}
-              className={`rounded-2xl border flex items-center justify-center touch-none transition-transform duration-75 shadow-[0_6px_18px_rgba(0,0,0,0.4)] ${
-                leftPressed
-                  ? 'bg-[#7C3AED] border-[#A78BFA] text-white scale-95'
-                  : 'bg-[#12131F]/85 border-white/[0.12] text-[#F8FAFC]'
-              }`}
-              style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
+              onPointerUp={(e) => releaseLeft(e.pointerId)}
+              onPointerCancel={(e) => releaseLeft(e.pointerId)}
+              onLostPointerCapture={() => releaseLeft()}
+              className={HIT_WRAPPER}
+              style={{ width: `${btnHitPx}px`, height: `${btnHitPx}px` }}
             >
-              <ChevronLeft style={{ width: `${iconSize + 3}px`, height: `${iconSize + 3}px` }} />
+              <span
+                className={leftPressed ? CIRCLE_ACTIVE : CIRCLE_IDLE}
+                style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
+              >
+                <ChevronLeft
+                  strokeWidth={2.4}
+                  className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                  style={{ width: `${iconSizePx + 2}px`, height: `${iconSizePx + 2}px` }}
+                />
+              </span>
             </button>
 
             <button
               type="button"
+              tabIndex={-1}
               data-testid="touch-move-right"
+              data-pressed={rightPressed ? 'true' : 'false'}
+              data-visual-size={btnPx}
               aria-label="Move Right"
               onPointerDown={(e) => {
                 e.preventDefault();
-                try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                } catch {
-                  // ignore synthetic pointer events
+                soundEngine.unlock();
+                capturePointerSafe(e.currentTarget, e.pointerId);
+                rightPointerIdRef.current = e.pointerId;
+                if (leftPointerIdRef.current === e.pointerId) {
+                  releaseLeft(e.pointerId);
                 }
                 setRightPressed(true);
-                callbacks.onMoveRight(true);
+                callbacksRef.current.onMoveRight(true);
               }}
-              onPointerUp={() => {
-                setRightPressed(false);
-                callbacks.onMoveRight(false);
-              }}
-              onPointerCancel={() => {
-                setRightPressed(false);
-                callbacks.onMoveRight(false);
-              }}
-              onLostPointerCapture={() => {
-                setRightPressed(false);
-                callbacks.onMoveRight(false);
-              }}
-              className={`rounded-2xl border flex items-center justify-center touch-none transition-transform duration-75 shadow-[0_6px_18px_rgba(0,0,0,0.4)] ${
-                rightPressed
-                  ? 'bg-[#7C3AED] border-[#A78BFA] text-white scale-95'
-                  : 'bg-[#12131F]/85 border-white/[0.12] text-[#F8FAFC]'
-              }`}
-              style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
+              onPointerUp={(e) => releaseRight(e.pointerId)}
+              onPointerCancel={(e) => releaseRight(e.pointerId)}
+              onLostPointerCapture={() => releaseRight()}
+              className={HIT_WRAPPER}
+              style={{ width: `${btnHitPx}px`, height: `${btnHitPx}px` }}
             >
-              <ChevronRight style={{ width: `${iconSize + 3}px`, height: `${iconSize + 3}px` }} />
+              <span
+                className={rightPressed ? CIRCLE_ACTIVE : CIRCLE_IDLE}
+                style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
+              >
+                <ChevronRight
+                  strokeWidth={2.4}
+                  className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                  style={{ width: `${iconSizePx + 2}px`, height: `${iconSizePx + 2}px` }}
+                />
+              </span>
             </button>
           </>
         )}
       </div>
 
-      {/* BOTTOM RIGHT: 4 Consistent-Size Action Buttons (Dash, Special, Attack, Jump) */}
+      {/* BOTTOM-RIGHT: Ergonomic Thumb-Arc Action Cluster */}
       <div
-        className="pointer-events-auto grid grid-cols-2"
-        style={{ gap: `${gapPx}px` }}
+        className="relative pointer-events-none touch-none select-none shrink-0"
+        style={{
+          width: `${rightClusterWidthPx}px`,
+          height: `${rightClusterHeightPx}px`,
+        }}
         role="group"
         aria-label="Action Controls"
       >
-        {/* Top-Left: Dash */}
+        {/* Primary Bottom-Right Anchor: Jump */}
         <button
           type="button"
-          data-testid="touch-dash"
-          aria-label="Dash"
-          disabled={!dashEnabled || dashCooldown > 0.05}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            if (dashEnabled && dashCooldown <= 0.05) callbacks.onDash();
-          }}
-          className={`rounded-full border flex flex-col items-center justify-center touch-none transition-colors duration-100 shadow-[0_6px_18px_rgba(0,0,0,0.42)] ${
-            dashEnabled && dashCooldown <= 0.05
-              ? 'bg-[#12131F]/88 active:bg-[#2563EB] border-[#38BDF8]/55 text-[#38BDF8] active:text-white'
-              : 'bg-[#10111B]/72 border-white/[0.07] text-[#64748B]'
-          }`}
-          style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
-        >
-          {dashCooldown > 0.05 ? (
-            <span className="text-xs font-bold tabular-nums">{dashCooldown.toFixed(1)}</span>
-          ) : (
-            <Zap style={{ width: `${iconSize}px`, height: `${iconSize}px` }} />
-          )}
-        </button>
-
-        {/* Top-Right: Special Ability */}
-        <button
-          type="button"
-          data-testid="touch-special"
-          aria-label="Special Ability"
-          disabled={!specialEnabled || specialCooldown > 0.05}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            if (specialEnabled && specialCooldown <= 0.05) callbacks.onSpecial();
-          }}
-          className={`rounded-full border flex flex-col items-center justify-center touch-none transition-colors duration-100 shadow-[0_6px_18px_rgba(0,0,0,0.42)] ${
-            specialEnabled && specialCooldown <= 0.05
-              ? specialHighlight
-                ? 'bg-[#7C3AED] border-[#C4B5FD] text-white'
-                : 'bg-[#12131F]/88 active:bg-[#7C3AED] border-[#8B5CF6]/60 text-[#C4B5FD] active:text-white'
-              : 'bg-[#10111B]/72 border-white/[0.07] text-[#64748B]'
-          }`}
-          style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
-        >
-          {specialCooldown > 0.05 ? (
-            <span className="text-xs font-bold tabular-nums">{Math.ceil(specialCooldown)}</span>
-          ) : (
-            <Sparkles style={{ width: `${iconSize}px`, height: `${iconSize}px` }} />
-          )}
-        </button>
-
-        {/* Bottom-Left: Attack */}
-        <button
-          type="button"
-          data-testid="touch-attack"
-          aria-label="Attack"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-              // ignore synthetic pointer events
-            }
-            setAttackPressed(true);
-            callbacks.onAttack(true);
-          }}
-          onPointerUp={() => {
-            setAttackPressed(false);
-            callbacks.onAttack(false);
-          }}
-          onPointerCancel={() => {
-            setAttackPressed(false);
-            callbacks.onAttack(false);
-          }}
-          onLostPointerCapture={() => {
-            setAttackPressed(false);
-            callbacks.onAttack(false);
-          }}
-          className={`rounded-full border flex items-center justify-center touch-none transition-transform duration-75 shadow-[0_6px_18px_rgba(0,0,0,0.42)] ${
-            attackPressed
-              ? 'bg-[#38BDF8] border-[#BAE6FD] text-[#09090F] scale-95'
-              : 'bg-[#161829]/90 border-white/[0.16] text-[#F8FAFC]'
-          }`}
-          style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
-        >
-          <Sword style={{ width: `${iconSize}px`, height: `${iconSize}px` }} />
-        </button>
-
-        {/* Bottom-Right: Jump */}
-        <button
-          type="button"
+          tabIndex={-1}
           data-testid="touch-jump"
+          data-pressed={jumpPressed ? 'true' : 'false'}
+          data-visual-size={jumpPx}
           aria-label="Jump"
           onPointerDown={(e) => {
             e.preventDefault();
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-              // ignore synthetic pointer events
-            }
+            soundEngine.unlock();
+            capturePointerSafe(e.currentTarget, e.pointerId);
+            jumpPointerIdRef.current = e.pointerId;
             setJumpPressed(true);
-            callbacks.onJump(true);
+            callbacksRef.current.onJump(true);
           }}
-          onPointerUp={() => {
-            setJumpPressed(false);
-            callbacks.onJump(false);
+          onPointerUp={(e) => releaseJump(e.pointerId)}
+          onPointerCancel={(e) => releaseJump(e.pointerId)}
+          onLostPointerCapture={() => releaseJump()}
+          className={`pointer-events-auto absolute ${HIT_WRAPPER}`}
+          style={{
+            width: `${jumpHitPx}px`,
+            height: `${jumpHitPx}px`,
+            right: `${jumpOffset.rightPx - hitPad}px`,
+            bottom: `${jumpOffset.bottomPx - hitPad}px`,
           }}
-          onPointerCancel={() => {
-            setJumpPressed(false);
-            callbacks.onJump(false);
-          }}
-          onLostPointerCapture={() => {
-            setJumpPressed(false);
-            callbacks.onJump(false);
-          }}
-          className={`rounded-full border flex items-center justify-center touch-none transition-transform duration-75 shadow-[0_6px_18px_rgba(0,0,0,0.45)] ${
-            jumpPressed
-              ? 'bg-[#8B5CF6] border-[#DDD6FE] text-white scale-95'
-              : 'bg-[#7C3AED]/92 border-[#A78BFA]/70 text-white'
-          }`}
-          style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
         >
-          <ArrowUp style={{ width: `${iconSize + 2}px`, height: `${iconSize + 2}px` }} />
+          <span
+            className={jumpPressed ? CIRCLE_ACTIVE : JUMP_IDLE}
+            style={{ width: `${jumpPx}px`, height: `${jumpPx}px` }}
+          >
+            <ArrowUp
+              strokeWidth={2.5}
+              className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+              style={{ width: `${jumpIconSizePx}px`, height: `${jumpIconSizePx}px` }}
+            />
+          </span>
         </button>
+
+        {/* Left of Jump: Attack */}
+        <button
+          type="button"
+          tabIndex={-1}
+          data-testid="touch-attack"
+          data-pressed={attackPressed ? 'true' : 'false'}
+          data-visual-size={btnPx}
+          aria-label="Attack"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            soundEngine.unlock();
+            capturePointerSafe(e.currentTarget, e.pointerId);
+            attackPointerIdRef.current = e.pointerId;
+            setAttackPressed(true);
+            callbacksRef.current.onAttack(true);
+          }}
+          onPointerUp={(e) => releaseAttack(e.pointerId)}
+          onPointerCancel={(e) => releaseAttack(e.pointerId)}
+          onLostPointerCapture={() => releaseAttack()}
+          className={`pointer-events-auto absolute ${HIT_WRAPPER}`}
+          style={{
+            width: `${btnHitPx}px`,
+            height: `${btnHitPx}px`,
+            right: `${attackOffset.rightPx - hitPad}px`,
+            bottom: `${attackOffset.bottomPx - hitPad}px`,
+          }}
+        >
+          <span
+            className={attackPressed ? CIRCLE_ACTIVE : CIRCLE_IDLE}
+            style={{ width: `${btnPx}px`, height: `${btnPx}px` }}
+          >
+            <Sword
+              strokeWidth={2.2}
+              className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+              style={{ width: `${iconSizePx}px`, height: `${iconSizePx}px` }}
+            />
+          </span>
+        </button>
+
+        {/* Upper-Left Arc: Lightning Ability / Shadow Dash (rendered only when unlocked/usable) */}
+        {dashEnabled && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="touch-dash"
+            data-pressed={dashPressed ? 'true' : 'false'}
+            data-visual-size={secPx}
+            aria-label="Lightning Ability"
+            disabled={dashOnCooldown}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              soundEngine.unlock();
+              if (dashOnCooldown) return;
+              capturePointerSafe(e.currentTarget, e.pointerId);
+              dashPointerIdRef.current = e.pointerId;
+              setDashPressed(true);
+              callbacksRef.current.onDash();
+            }}
+            onPointerUp={(e) => releaseDash(e.pointerId)}
+            onPointerCancel={(e) => releaseDash(e.pointerId)}
+            onLostPointerCapture={() => releaseDash()}
+            className={`pointer-events-auto absolute ${HIT_WRAPPER} disabled:cursor-default`}
+            style={{
+              width: `${secHitPx}px`,
+              height: `${secHitPx}px`,
+              right: `${dashOffset.rightPx - hitPad}px`,
+              bottom: `${dashOffset.bottomPx - hitPad}px`,
+            }}
+          >
+            <span
+              className={
+                dashOnCooldown
+                  ? CIRCLE_COOLDOWN
+                  : dashPressed
+                    ? CIRCLE_ACTIVE
+                    : CIRCLE_IDLE
+              }
+              style={{ width: `${secPx}px`, height: `${secPx}px` }}
+            >
+              {dashOnCooldown ? (
+                <span className="text-[11px] font-bold tabular-nums">{dashCooldown.toFixed(1)}</span>
+              ) : (
+                <Zap
+                  strokeWidth={2.2}
+                  className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                  style={{ width: `${secondaryIconSizePx}px`, height: `${secondaryIconSizePx}px` }}
+                />
+              )}
+            </span>
+          </button>
+        )}
+
+        {/* Upper-Right Arc: Special Ability / Shadow Form (rendered only when unlocked/usable) */}
+        {specialEnabled && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="touch-special"
+            data-pressed={specialPressed ? 'true' : 'false'}
+            data-highlighted={specialHighlight ? 'true' : 'false'}
+            data-visual-size={secPx}
+            aria-label="Special Ability"
+            disabled={specialOnCooldown}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              soundEngine.unlock();
+              if (specialOnCooldown) return;
+              capturePointerSafe(e.currentTarget, e.pointerId);
+              specialPointerIdRef.current = e.pointerId;
+              setSpecialPressed(true);
+              callbacksRef.current.onSpecial();
+            }}
+            onPointerUp={(e) => releaseSpecial(e.pointerId)}
+            onPointerCancel={(e) => releaseSpecial(e.pointerId)}
+            onLostPointerCapture={() => releaseSpecial()}
+            className={`pointer-events-auto absolute ${HIT_WRAPPER} disabled:cursor-default`}
+            style={{
+              width: `${secHitPx}px`,
+              height: `${secHitPx}px`,
+              right: `${specialOffset.rightPx - hitPad}px`,
+              bottom: `${specialOffset.bottomPx - hitPad}px`,
+            }}
+          >
+            <span
+              className={
+                specialOnCooldown
+                  ? CIRCLE_COOLDOWN
+                  : specialPressed
+                    ? CIRCLE_ACTIVE
+                    : specialHighlight
+                      ? SPECIAL_READY
+                      : CIRCLE_IDLE
+              }
+              style={{ width: `${secPx}px`, height: `${secPx}px` }}
+            >
+              {specialOnCooldown ? (
+                <span className="text-[11px] font-bold tabular-nums">{Math.ceil(specialCooldown)}</span>
+              ) : (
+                <Sparkles
+                  strokeWidth={2.2}
+                  className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                  style={{ width: `${secondaryIconSizePx}px`, height: `${secondaryIconSizePx}px` }}
+                />
+              )}
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );

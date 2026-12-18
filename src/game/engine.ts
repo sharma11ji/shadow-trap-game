@@ -1101,6 +1101,18 @@ function canStandUp(sim: SimulationState): boolean {
       return false;
     }
   }
+  for (const door of sim.doors) {
+    if (!isDoorSolid(door)) continue;
+    if (aabbOverlap(p.x + 2, standY, p.w - 4, PHYSICS.playerHeight - 2, door.x, door.y, door.w, door.h)) {
+      return false;
+    }
+  }
+  for (const br of sim.breakables) {
+    if (!isBreakableSolid(br)) continue;
+    if (aabbOverlap(p.x + 2, standY, p.w - 4, PHYSICS.playerHeight - 2, br.x, br.y, br.w, br.h)) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -2367,8 +2379,21 @@ function updatePlayer(sim: SimulationState, input: InputState, dt: number): void
           p.vy = 0;
           p.onGround = true;
           p.airJumpsLeft = p.maxAirJumps;
-          if (plat.kind === 'moving') {
-            p.x = Math.max(0, Math.min(sim.level.width - p.w, p.x + plat.vx * subDt));
+          if (plat.kind === 'moving' && plat.vx !== 0) {
+            const carryDx = plat.vx * subDt;
+            p.x = Math.max(0, Math.min(sim.level.width - p.w, p.x + carryDx));
+            for (const wall of sim.platforms) {
+              if (wall === plat || !isPlatformSolid(wall)) continue;
+              if (aabbOverlap(p.x, p.y, p.w, p.h, wall.x, wall.y, wall.w, wall.h)) {
+                p.x = carryDx > 0 ? wall.x - p.w : wall.x + wall.w;
+              }
+            }
+            for (const door of sim.doors) {
+              if (!isDoorSolid(door)) continue;
+              if (aabbOverlap(p.x, p.y, p.w, p.h, door.x, door.y, door.w, door.h)) {
+                p.x = carryDx > 0 ? door.x - p.w : door.x + door.w;
+              }
+            }
           } else if (plat.kind === 'elevator') {
             p.y += plat.vy * subDt;
           }
@@ -4582,7 +4607,7 @@ export function stepSimulation(
       const gx = sim.level.exitGate.x + sim.level.exitGate.w * 0.5 - p.w * 0.5;
       p.x += (gx - p.x) * Math.min(1, dt * 8);
       p.y += p.vy * dt;
-      p.vy *= 0.94;
+      p.vy *= Math.pow(0.94, dt * 60);
       if (Math.random() < 0.55) {
         spawnParticles(sim, p.x + p.w * 0.5, p.y + p.h * 0.5, 2, '#FEF08A', 20, 90, -120, 2, 4.5);
       }

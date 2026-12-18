@@ -67,11 +67,6 @@ export default defineConfig(({command}) => {
           navigateFallback: null,
           runtimeCaching: [
             {
-              urlPattern:
-                /^https:\/\/(.*\.)?(googleapis\.com\/(identitytoolkit|securetoken)|firestore\.googleapis\.com|firebase(io|app)?\.com|firebaseinstallations\.googleapis\.com)\/.*/i,
-              handler: 'NetworkOnly',
-            },
-            {
               urlPattern: /\/(api|ws)(\/|$)/i,
               handler: 'NetworkOnly',
             },
@@ -106,8 +101,7 @@ export default defineConfig(({command}) => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so image paths resolve under the configured base URL,
@@ -119,8 +113,8 @@ export default defineConfig(({command}) => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -135,7 +129,7 @@ export default defineConfig(({command}) => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

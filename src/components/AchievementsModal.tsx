@@ -21,18 +21,18 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#050A0F]/88"
+      className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-[#050A0F]/88"
       role="dialog"
       aria-modal="true"
       aria-label="Achievements"
     >
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.8)] overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[92dvh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.8)] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1D313E]">
-          <div className="flex items-center gap-3">
-            <Award className="w-6 h-6 text-[#F4B942] shrink-0" />
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#1D313E]">
+          <div className="flex items-center gap-2.5">
+            <Award className="w-5 h-5 text-[#F4B942] shrink-0" />
             <div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F8FAFC] tracking-wide">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] tracking-wide">
                 {hi ? 'उपलब्धियाँ और पुरस्कार' : 'Achievements & Rewards'}
               </h2>
               <p className="text-xs text-[#94A9B8] mt-0.5 tabular-nums">
@@ -47,14 +47,14 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close achievements"
-            className="w-10 h-10 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Achievement Cards */}
-        <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="p-3.5 sm:p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3">
           {ACHIEVEMENTS.map((ach) => {
             const progress = Math.min(ach.target, getAchievementProgress(save, ach.id));
             const pct = Math.round((progress / Math.max(1, ach.target)) * 100);

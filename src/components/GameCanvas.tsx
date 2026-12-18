@@ -247,9 +247,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       const rect = mount.getBoundingClientRect();
       viewW = Math.max(320, Math.round(rect.width || window.innerWidth));
       viewH = Math.max(240, Math.round(rect.height || window.innerHeight));
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      canvas.width = Math.round(viewW * dpr);
-      canvas.height = Math.round(viewH * dpr);
+      const maxDpr = configRef.current.graphicsQuality === 'low' ? 1 : 1.5;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
+      const targetW = Math.round(viewW * dpr);
+      const targetH = Math.round(viewH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       canvas.style.width = `${viewW}px`;
       canvas.style.height = `${viewH}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -431,7 +436,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     const onVisibility = () => {
-      if (document.hidden) clearInputs();
+      if (document.hidden) {
+        clearInputs();
+        accumulator = 0;
+      } else {
+        lastTime = performance.now();
+        accumulator = 0;
+      }
     };
 
     const onCanvasPointerDown = () => {
@@ -450,21 +461,30 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     let rafId = 0;
     let alive = true;
     let lastTime = performance.now();
+    let accumulator = 0;
+    const FIXED_DT = 1 / 60;
+    const MAX_SUBSTEPS = 4;
     let lastHudKey = '';
     let isRunningLoop = false;
+    let prevQuality = configRef.current.graphicsQuality;
 
     const frame = (now: number) => {
       if (!alive) return;
       isRunningLoop = false;
-      const rawDt = (now - lastTime) / 1000;
+      const rawDt = Math.max(0, (now - lastTime) / 1000);
       lastTime = now;
-      const dt = Math.min(Math.max(rawDt, 0), 0.05);
+      const dt = Math.min(rawDt, 0.05);
+
+      if (configRef.current.graphicsQuality !== prevQuality) {
+        prevQuality = configRef.current.graphicsQuality;
+        resizeCanvas();
+      }
 
       const sim = simRef.current;
       if (sim) {
         if (phaseRef.current === 'playing' && !dialogueRef.current) {
           const tb = touchBridgeRef.current;
-          const input: InputState = {
+          const baseInput: InputState = {
             left: heldKeys.has('ArrowLeft') || heldKeys.has('KeyA') || tb.left,
             right: heldKeys.has('ArrowRight') || heldKeys.has('KeyD') || tb.right,
             down: heldKeys.has('ArrowDown') || heldKeys.has('KeyS') || tb.down,
@@ -486,6 +506,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             interactJustPressed,
             skipCinematicJustPressed,
           };
+
+          const hadEdgeInputs =
+            baseInput.jumpJustPressed ||
+            baseInput.jumpJustReleased ||
+            baseInput.dashJustPressed ||
+            baseInput.specialJustPressed ||
+            baseInput.cycleSpecialJustPressed ||
+            baseInput.attackJustPressed ||
+            baseInput.attackJustReleased ||
+            baseInput.heavyJustPressed ||
+            baseInput.transformJustPressed ||
+            baseInput.interactJustPressed ||
+            baseInput.skipCinematicJustPressed;
 
           jumpJustPressed = false;
           jumpJustReleased = false;
@@ -511,7 +544,47 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           const scale = Math.max(0.72, Math.min(1.22, viewH / 720));
           const prevAttackKind = sim.player.attack.kind;
           const prevAttackTimer = sim.player.attack.timer;
-          stepSimulation(sim, input, dt, viewW / scale, viewH / scale);
+
+          accumulator = Math.min(FIXED_DT * MAX_SUBSTEPS, accumulator + dt);
+          let substeps = 0;
+          let usedEdges = false;
+          let aggregatedEvents: typeof sim.events = [];
+
+          while (accumulator >= FIXED_DT - 1e-6 && substeps < MAX_SUBSTEPS) {
+            const stepInput: InputState = usedEdges
+              ? {
+                  ...baseInput,
+                  jumpJustPressed: false,
+                  jumpJustReleased: false,
+                  dashJustPressed: false,
+                  specialJustPressed: false,
+                  cycleSpecialJustPressed: false,
+                  attackJustPressed: false,
+                  attackJustReleased: false,
+                  heavyJustPressed: false,
+                  transformJustPressed: false,
+                  interactJustPressed: false,
+                  skipCinematicJustPressed: false,
+                }
+              : baseInput;
+            stepSimulation(sim, stepInput, FIXED_DT, viewW / scale, viewH / scale);
+            if (sim.events.length > 0) {
+              for (const ev of sim.events) aggregatedEvents.push(ev);
+            }
+            usedEdges = true;
+            accumulator = Math.max(0, accumulator - FIXED_DT);
+            substeps++;
+          }
+
+          // Ensure immediate responsiveness if single-tap edge arrived during a sub-16.6ms high-refresh frame
+          if (substeps === 0 && hadEdgeInputs) {
+            stepSimulation(sim, baseInput, FIXED_DT, viewW / scale, viewH / scale);
+            if (sim.events.length > 0) {
+              aggregatedEvents = [...sim.events];
+            }
+            accumulator = 0;
+          }
+          sim.events = aggregatedEvents;
 
           // Real-Time Multiplayer Synchronization (20Hz movement + authoritative attack/revive/exit)
           const mp = mpRoomRef.current;
@@ -644,6 +717,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     const startLoop = () => {
       if (!alive || isRunningLoop) return;
       lastTime = performance.now();
+      accumulator = 0;
       isRunningLoop = true;
       rafId = window.requestAnimationFrame(frame);
     };
@@ -675,13 +749,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     <div
       ref={mountRef}
       data-testid="game-canvas-container"
-      className="fixed inset-0 w-full h-full bg-[#081016] overflow-hidden"
+      className="fixed inset-0 w-full h-full bg-[#081016] overflow-hidden gameplay-surface"
     >
       <canvas
         ref={canvasRef}
         data-testid="game-canvas"
         aria-label="SHADOW TRAP 2D platformer playfield"
-        className="block w-full h-full"
+        className="block w-full h-full gameplay-surface"
       />
     </div>
   );

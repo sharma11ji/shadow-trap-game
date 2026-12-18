@@ -116,11 +116,11 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-4">
+        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-3.5">
           {/* Today's Featured Daily Challenge Card */}
           <div
             data-testid="featured-daily-card"
-            className="rounded-xl bg-[#181A29] border border-[#7C3AED]/45 p-4 sm:p-5 flex flex-col gap-4"
+            className="rounded-xl bg-[#181A29] border border-[#7C3AED]/45 p-3.5 sm:p-4 flex flex-col gap-3"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -144,11 +144,11 @@ export const DailyChallengeModal: React.FC<DailyChallengeModalProps> = ({
                 </div>
                 <h3
                   data-testid="daily-challenge-title"
-                  className="font-display text-xl sm:text-2xl font-bold text-[#F8FAFC] mt-1"
+                  className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] mt-0.5"
                 >
                   {hi ? challenge.hindiTitle : challenge.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-[#94A3B8] mt-1 leading-relaxed">
+                <p className="text-xs text-[#94A3B8] mt-0.5 leading-snug">
                   {hi ? challenge.hindiDescription : challenge.description}
                 </p>
               </div>

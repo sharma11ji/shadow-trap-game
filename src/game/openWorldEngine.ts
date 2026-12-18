@@ -1900,6 +1900,7 @@ export function buildOpenWorldHudSnapshot(
     defensePct: stats.defensePct + (p.buffKind === 'defense_boost' ? 25 : 0),
     dayNight: dn,
     equippedWeapon: state.save.equippedWeapon,
+    dashCooldown: p.dashCooldown,
     equippedSpell: ow.equippedSpell,
     spellCooldown: p.spellCooldown,
     spellMaxCooldown: spell.cooldownSec,

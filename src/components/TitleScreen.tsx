@@ -62,10 +62,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       />
 
       {/* TOP BAR: Logo + Profile & Shop icon buttons */}
-      <header className="relative z-10 w-full flex items-center justify-between sm:justify-center pt-0.5 sm:pt-2 min-h-[44px] sm:min-h-[52px]">
-        <MinimalTitleLogoSvg className="w-[144px] sm:w-[208px] shrink-0" />
+      <header className="relative z-10 w-full flex items-center justify-between sm:justify-center pt-0.5 sm:pt-1.5 min-h-[40px] sm:min-h-[48px]">
+        <MinimalTitleLogoSvg className="w-[136px] sm:w-[192px] shrink-0" />
 
-        <div className="sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             data-testid="open-profile-btn"
@@ -74,7 +74,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             title={hi ? 'प्रोफ़ाइल' : 'Profile'}
             className={UI.btnIcon}
           >
-            <User className="w-5 h-5 text-[#E2E8F0]" />
+            <User className="w-4 h-4 sm:w-5 sm:h-5 text-[#E2E8F0]" />
           </button>
 
           <button
@@ -85,14 +85,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             title={hi ? 'शॉप' : 'Shop'}
             className={UI.btnIcon}
           >
-            <ShoppingBag className="w-5 h-5 text-[#38BDF8]" />
+            <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-[#38BDF8]" />
           </button>
         </div>
       </header>
 
       {/* CENTER STAGE: Animated Character (scales cleanly on compact mobile landscape) */}
       <section className="relative z-10 flex-1 flex items-center justify-center min-h-0 overflow-hidden">
-        <div className="scale-[0.72] [@media(min-height:460px)]:scale-90 [@media(min-height:620px)]:scale-100 transition-transform">
+        <div className="scale-[0.70] [@media(min-height:460px)]:scale-90 [@media(min-height:620px)]:scale-100 transition-transform">
           <AnimatedHeroShowcase
             skin={skin}
             bladeColor={weapon.bladeColor}
@@ -105,15 +105,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* BOTTOM ACTION BAR: PLAY · CONTINUE · SETTINGS */}
       <nav
         aria-label="Main Menu Actions"
-        className="relative z-10 w-full max-w-lg mx-auto pb-1 sm:pb-4 grid grid-cols-3 gap-2 sm:gap-3.5"
+        className="relative z-10 w-full max-w-md mx-auto pb-1 sm:pb-3 grid grid-cols-3 gap-2 sm:gap-3"
       >
         <button
           type="button"
           data-testid="menu-play-btn"
           onClick={onPlay}
-          className={`${UI.btnPrimary} w-full h-11 sm:h-12 px-2 sm:px-6 text-[12px] sm:text-sm`}
+          className={`${UI.btnPrimary} w-full px-2 sm:px-4`}
         >
-          <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current shrink-0" />
+          <Play className="w-3.5 h-3.5 fill-current shrink-0" />
           <span>{hi ? 'खेलें' : 'PLAY'}</span>
         </button>
 
@@ -122,9 +122,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           data-start="true"
           data-testid="menu-continue-btn"
           onClick={onContinue}
-          className={`${UI.btnSecondary} w-full h-11 sm:h-12 px-2 sm:px-6 text-[12px] sm:text-sm`}
+          className={`${UI.btnSecondary} w-full px-2 sm:px-4`}
         >
-          <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#38BDF8] shrink-0" />
+          <RotateCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
           <span>{hi ? 'जारी रखें' : 'CONTINUE'}</span>
         </button>
 
@@ -132,9 +132,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           type="button"
           data-testid="menu-settings-btn"
           onClick={onOpenSettings}
-          className={`${UI.btnSecondary} w-full h-11 sm:h-12 px-2 sm:px-6 text-[12px] sm:text-sm`}
+          className={`${UI.btnSecondary} w-full px-2 sm:px-4`}
         >
-          <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#94A3B8] shrink-0" />
+          <Settings className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
           <span>{hi ? 'सेटिंग्स' : 'SETTINGS'}</span>
         </button>
       </nav>

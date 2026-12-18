@@ -3,7 +3,6 @@ import {
   Download,
   Gamepad2,
   Globe,
-  LogOut,
   Monitor,
   Music,
   Save,
@@ -30,8 +29,6 @@ interface SettingsModalProps {
   showInstallApp?: boolean;
   isInstallPromptReady?: boolean;
   onInstallApp?: () => void;
-  signedInEmail?: string | null;
-  onSignOut?: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -42,8 +39,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   showInstallApp = false,
   isInstallPromptReady = false,
   onInstallApp,
-  signedInEmail = null,
-  onSignOut,
   onClose,
 }) => {
   const hi = save.language === 'hi';
@@ -111,7 +106,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Minimal Settings Controls */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex flex-col gap-5">
+        <div className="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
           {/* Music Volume */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
@@ -364,8 +359,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 id="settings-scale-slider"
                 type="range"
                 min={80}
-                max={125}
-                value={Math.round(save.touchSensitivity * 100)}
+                max={120}
+                value={Math.min(120, Math.round(save.touchSensitivity * 100))}
                 onChange={(e) =>
                   onUpdateSettings({ touchSensitivity: Number(e.target.value) / 100 })
                 }
@@ -406,7 +401,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               data-testid="settings-install-app-btn"
               onClick={onInstallApp}
-              className={`${UI.btnPrimarySm} w-full h-11 text-sm`}
+              className={`${UI.btnPrimarySm} w-full h-10 text-xs`}
             >
               <Download className="w-4 h-4" />
               <span>
@@ -428,33 +423,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onClose();
               onOpenSave();
             }}
-            className={`${UI.btnSecondarySm} w-full h-11`}
+            className={`${UI.btnSecondarySm} w-full h-10`}
           >
             <Save className="w-4 h-4 text-[#94A3B8]" />
             <span>{hi ? 'सेव बैकअप' : 'Save & Backup'}</span>
           </button>
-
-          {/* Firebase Account Sign Out */}
-          {onSignOut && (
-            <button
-              type="button"
-              data-testid="settings-signout-btn"
-              onClick={() => {
-                onClose();
-                void onSignOut();
-              }}
-              className={`${UI.btnSecondarySm} w-full h-11 text-rose-300 hover:text-rose-200 border-rose-500/25`}
-            >
-              <LogOut className="w-4 h-4" />
-              <span className="truncate">
-                {signedInEmail
-                  ? `${hi ? 'लॉगआउट' : 'Log Out'} · ${signedInEmail}`
-                  : hi
-                    ? 'लॉगआउट'
-                    : 'Log Out'}
-              </span>
-            </button>
-          )}
         </div>
       </div>
     </div>

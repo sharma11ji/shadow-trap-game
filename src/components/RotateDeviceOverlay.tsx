@@ -49,19 +49,19 @@ export const RotateDeviceOverlay: React.FC<RotateDeviceOverlayProps> = ({
       aria-label={hi ? 'लैंडस्केप मोड में घुमाएँ' : 'Rotate to Landscape'}
       data-testid="rotate-device-overlay"
     >
-      <div className={`${UI.panel} max-w-xs w-full p-6 text-center flex flex-col items-center gap-4`}>
-        <div className="relative w-16 h-16 rounded-2xl bg-[#7C3AED]/15 border border-[#7C3AED]/40 flex items-center justify-center text-[#A78BFA]">
-          <Smartphone className="w-8 h-8 animate-rotate-phone" />
+      <div className={`${UI.panel} max-w-xs w-full p-4 sm:p-5 text-center flex flex-col items-center gap-3`}>
+        <div className="relative w-12 h-12 rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/40 flex items-center justify-center text-[#A78BFA]">
+          <Smartphone className="w-6 h-6 animate-rotate-phone" />
         </div>
 
-        <div className="space-y-1.5">
-          <h2 className="font-display text-lg font-bold tracking-wide text-[#F8FAFC]">
+        <div className="space-y-1">
+          <h2 className="font-display text-base font-bold tracking-wide text-[#F8FAFC]">
             {hi ? 'फ़ोन को लैंडस्केप घुमाएँ' : 'Rotate to Landscape'}
           </h2>
-          <p className="text-xs text-[#94A3B8] leading-relaxed">
+          <p className="text-xs text-[#94A3B8] leading-snug">
             {hi
-              ? 'SHADOW TRAP का सर्वश्रेष्ठ अनुभव और टच कंट्रोल क्षैतिज (लैंडस्केप) स्क्रीन के लिए डिज़ाइन किए गए हैं।'
-              : 'SHADOW TRAP plays best in horizontal landscape view for full-arena visibility and responsive touch controls.'}
+              ? 'बेहतर अरीना दृश्य और टच कंट्रोल के लिए लैंडस्केप मोड चुनें।'
+              : 'Turn sideways for full-arena view and compact touch controls.'}
           </p>
         </div>
 

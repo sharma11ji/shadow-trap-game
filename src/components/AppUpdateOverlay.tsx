@@ -120,7 +120,7 @@ export const AppUpdateOverlay: React.FC<AppUpdateOverlayProps> = ({
             </div>
           </div>
 
-          <div className="p-5 sm:p-6 flex flex-col gap-4">
+          <div className="p-4 sm:p-5 flex flex-col gap-3.5">
             {/* Version & Size Metadata */}
             <div className={`${UI.card} p-3.5 grid grid-cols-2 gap-3 text-xs`}>
               <div>
@@ -228,7 +228,7 @@ export const AppUpdateOverlay: React.FC<AppUpdateOverlayProps> = ({
                 type="button"
                 disabled={isBusy}
                 onClick={onStartUpdate}
-                className={`${isBusy ? UI.btnDisabledSm : UI.btnPrimary} w-full h-12 text-sm`}
+                className={`${isBusy ? UI.btnDisabledSm : UI.btnPrimary} w-full`}
               >
                 <Download className="w-4 h-4" />
                 <span>

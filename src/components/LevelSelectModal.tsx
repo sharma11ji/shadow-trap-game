@@ -151,13 +151,13 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col gap-4 sm:gap-5">
+        <div className="p-3.5 sm:p-4 overflow-y-auto flex-1 flex flex-col gap-3.5">
           {section === 'levels' ? (
             <>
               {/* Campaign Progression Summary */}
               <div
                 data-testid="campaign-progress-summary"
-                className="rounded-xl bg-[#151726] border border-white/[0.08] p-3.5 sm:p-4 flex flex-col gap-3"
+                className="rounded-xl bg-[#151726] border border-white/[0.08] p-3 sm:p-3.5 flex flex-col gap-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="font-semibold text-[#F8FAFC] tabular-nums">
@@ -248,7 +248,7 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                       aria-selected={active}
                       data-testid={`world-card-${w.id}`}
                       onClick={() => setSelectedWorldId(w.id)}
-                      className={`group relative h-22 sm:h-24 rounded-xl overflow-hidden text-left transition-all duration-150 cursor-pointer border ${
+                      className={`group relative h-18 sm:h-20 rounded-xl overflow-hidden text-left transition-all duration-150 cursor-pointer border ${
                         active
                           ? 'border-[#7C3AED] ring-1 ring-[#7C3AED]/70'
                           : ws.isCurrent
@@ -362,7 +362,7 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                         onSelectLevel(lvl.number);
                       }}
                       title={`${lvl.number}. ${lvl.title} — ${hi ? lvl.mechanicFocusHi : lvl.mechanicFocus}`}
-                      className={`relative flex flex-col justify-between p-3 rounded-xl border min-h-[118px] text-left transition-all duration-150 ${
+                      className={`relative flex flex-col justify-between p-2.5 rounded-xl border min-h-[96px] sm:min-h-[104px] text-left transition-all duration-150 ${
                         isUnlocked
                           ? isCurrent
                             ? 'bg-[#1D1C31] border-[#7C3AED] hover:bg-[#24223D] cursor-pointer'
@@ -405,11 +405,11 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                       </div>
 
                       {/* Bold Level Number & Title */}
-                      <div className="w-full text-center my-1">
-                        <div className="font-display text-2xl sm:text-[26px] font-bold text-[#F8FAFC] tabular-nums leading-none">
+                      <div className="w-full text-center my-0.5">
+                        <div className="font-display text-xl font-bold text-[#F8FAFC] tabular-nums leading-none">
                           {lvl.number}
                         </div>
-                        <div className="text-[11px] font-medium text-[#CBD5E1] truncate mt-1">
+                        <div className="text-[11px] font-medium text-[#CBD5E1] truncate mt-0.5">
                           {lvl.title}
                         </div>
                       </div>
@@ -463,7 +463,7 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
             </>
           ) : (
             /* Clean Mode Cards featuring Daily Challenge, Endless Survival, Open World, Online, Modes, Creator & Community */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
               <button
                 type="button"
                 data-testid="modes-tab-daily-card"
@@ -471,16 +471,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                   onClose();
                   onOpenDaily();
                 }}
-                className="p-5 rounded-xl bg-[#1D1C31] hover:bg-[#25233E] border border-[#7C3AED]/60 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#1D1C31] hover:bg-[#25233E] border border-[#7C3AED]/60 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#7C3AED]/20 text-[#A78BFA] flex items-center justify-center">
-                  <Calendar className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#7C3AED]/20 text-[#A78BFA] flex items-center justify-center">
+                  <Calendar className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold tracking-wide text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold tracking-wide text-[#F8FAFC]">
                     {hi ? 'दैनिक चुनौती' : 'DAILY CHALLENGE'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1 truncate">
+                  <div className="text-xs text-[#94A3B8] mt-0.5 truncate">
                     {hi ? todayDaily.hindiTitle : todayDaily.title} ·{' '}
                     {dailyClearedToday ? (hi ? 'पूर्ण' : 'Cleared') : `${todayDaily.maxTimeSec ?? 60}s`}
                   </div>
@@ -494,16 +494,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                   onClose();
                   onOpenEndless();
                 }}
-                className="p-5 rounded-xl bg-[#181D2E] hover:bg-[#1E253B] border border-[#38BDF8]/50 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#181D2E] hover:bg-[#1E253B] border border-[#38BDF8]/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#38BDF8]/18 text-[#38BDF8] flex items-center justify-center">
-                  <InfinityIcon className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#38BDF8]/18 text-[#38BDF8] flex items-center justify-center">
+                  <InfinityIcon className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold tracking-wide text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold tracking-wide text-[#F8FAFC]">
                     {hi ? 'अनंत सर्वाइवल' : 'ENDLESS SURVIVAL'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1 tabular-nums">
+                  <div className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
                     {endlessBestScore > 0
                       ? `${hi ? 'सर्वोच्च' : 'High Score'} ${endlessBestScore.toLocaleString()} · ${endlessBestDistance}m`
                       : hi
@@ -517,16 +517,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                 type="button"
                 data-testid="enter-open-world-btn"
                 onClick={onEnterOpenWorld}
-                className="p-5 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#7C3AED]/50 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#7C3AED]/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#7C3AED]/18 text-[#A78BFA] flex items-center justify-center">
-                  <Compass className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#7C3AED]/18 text-[#A78BFA] flex items-center justify-center">
+                  <Compass className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
                     {hi ? 'ओपन वर्ल्ड' : 'Open World'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1">
+                  <div className="text-xs text-[#94A3B8] mt-0.5">
                     {hi ? '5 क्षेत्र · 10 तहखाने' : '5 Regions · 10 Dungeons'}
                   </div>
                 </div>
@@ -539,16 +539,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                   onClose();
                   onOpenOnlineHub();
                 }}
-                className="p-5 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#38BDF8]/50 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#38BDF8]/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center">
-                  <Globe className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center">
+                  <Globe className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
                     {hi ? 'ऑनलाइन व PvP' : 'Online & PvP'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1">
+                  <div className="text-xs text-[#94A3B8] mt-0.5">
                     {hi ? 'को-ऑप · अखाड़ा · मित्र' : 'Co-op · Arena · Friends'}
                   </div>
                 </div>
@@ -561,16 +561,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                   onClose();
                   onOpenModes();
                 }}
-                className="p-5 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#7C3AED]/50 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#7C3AED]/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#7C3AED]/15 text-[#C4B5FD] flex items-center justify-center">
-                  <Flame className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#7C3AED]/15 text-[#C4B5FD] flex items-center justify-center">
+                  <Flame className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
                     {hi ? 'चुनौती मोड्स' : 'Challenge Modes'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1">
+                  <div className="text-xs text-[#94A3B8] mt-0.5">
                     {hi ? 'बॉस ट्रायल · विशेष · सर्वाइवल' : 'Boss Trials · Special · Arena'}
                   </div>
                 </div>
@@ -583,16 +583,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                   onClose();
                   onOpenLevelEditor();
                 }}
-                className="p-5 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#7C3AED]/50 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#7C3AED]/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#7C3AED]/15 text-[#A78BFA] flex items-center justify-center">
-                  <Hammer className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#7C3AED]/15 text-[#A78BFA] flex items-center justify-center">
+                  <Hammer className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
                     {hi ? 'लेवल क्रिएटर' : 'Level Creator'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1">
+                  <div className="text-xs text-[#94A3B8] mt-0.5">
                     {hi ? 'अपने लेवल बनाएँ' : 'Build & Publish'}
                   </div>
                 </div>
@@ -605,16 +605,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                   onClose();
                   onOpenCommunity();
                 }}
-                className="p-5 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#38BDF8]/50 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="p-3.5 sm:p-4 rounded-xl bg-[#181A29] hover:bg-[#1F2235] border border-white/[0.08] hover:border-[#38BDF8]/50 text-left flex flex-col justify-between gap-2.5 transition-colors cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center">
-                  <Star className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center">
+                  <Star className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold text-[#F8FAFC]">
+                  <div className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
                     {hi ? 'कम्युनिटी लेवल्स' : 'Community'}
                   </div>
-                  <div className="text-xs text-[#94A3B8] mt-1">
+                  <div className="text-xs text-[#94A3B8] mt-0.5">
                     {hi ? 'खिलाड़ियों के लेवल' : 'Player Creations'}
                   </div>
                 </div>

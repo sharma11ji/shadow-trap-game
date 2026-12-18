@@ -527,6 +527,7 @@ export interface OpenWorldHudSnapshot {
   defensePct: number;
   dayNight: DayNightState;
   equippedWeapon: WeaponId;
+  dashCooldown: number;
   equippedSpell: MagicSpellId;
   spellCooldown: number;
   spellMaxCooldown: number;

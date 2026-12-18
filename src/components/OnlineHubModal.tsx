@@ -77,7 +77,6 @@ interface OnlineHubModalProps {
   roomError: string | null;
   onClearRoomError: () => void;
   onSignInGoogle: () => Promise<void>;
-  onSignInGuest: (username: string) => Promise<void>;
   onSignOut: () => Promise<void>;
   onUpdateUsername: (username: string) => Promise<void>;
   onManualCloudUpload: () => Promise<void>;
@@ -141,7 +140,6 @@ export const OnlineHubModal: React.FC<OnlineHubModalProps> = ({
   roomError,
   onClearRoomError,
   onSignInGoogle,
-  onSignInGuest,
   onSignOut,
   onUpdateUsername,
   onManualCloudUpload,
@@ -197,9 +195,6 @@ export const OnlineHubModal: React.FC<OnlineHubModalProps> = ({
   const [eventNotice, setEventNotice] = useState<string | null>(null);
 
   // Account & Auth state
-  const [guestNameInput, setGuestNameInput] = useState(
-    () => localStorage.getItem('shadow_trap_guest_name') || 'ShadowRunner',
-  );
   const [renameInput, setRenameInput] = useState(account?.username || '');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -410,19 +405,6 @@ export const OnlineHubModal: React.FC<OnlineHubModalProps> = ({
     }
   };
 
-  const handleGuestLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      await onSignInGuest(guestNameInput.trim() || 'ShadowRunner');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Guest sign-in failed.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!renameInput.trim()) return;
@@ -570,25 +552,25 @@ export const OnlineHubModal: React.FC<OnlineHubModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {/* Quick Account Gate when signed out on online-only tabs */}
+          {/* Quick Account Gate when online relay is not yet linked */}
           {!account && (tab === 'rooms' || tab === 'friends') && isOnline && (
-            <div className="p-4 rounded-xl bg-[#10202C] border border-[#2B4B60] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-[#10202C] border border-[#2B4B60] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-sm text-[#FDE68A]">
-                  {hi ? 'ऑनलाइन सत्र शुरू करें' : 'Connect to Play Online'}
+                  {hi ? 'ऑनलाइन सत्र जोड़ें' : 'Link Online Session'}
                 </h3>
                 <p className="text-xs text-[#A3B8C6] mt-0.5">
                   {hi
-                    ? 'मल्टीप्लेयर रूम, PvP एरीना और फ्रेंड सिस्टम के लिए Google या Guest के रूप में जुड़ें।'
-                    : 'Sign in with Google (for Cloud Save) or join instantly as a Guest to host rooms, play PvP, and add friends.'}
+                    ? 'मल्टीप्लेयर रूम, PvP और फ्रेंड्स के लिए अपने Google खाते को लिंक करें।'
+                    : 'Link your Google account session to host multiplayer rooms, play PvP, and add friends.'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setTab('account')}
-                className="px-4 py-2 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117] font-bold text-xs cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-2 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117] font-bold text-xs cursor-pointer whitespace-nowrap"
               >
-                {hi ? 'अकाउंट / गेस्ट चुनें' : 'Sign In / Guest'}
+                {hi ? 'अकाउंट जोड़ें' : 'Link Account'}
               </button>
             </div>
           )}
@@ -1600,63 +1582,30 @@ export const OnlineHubModal: React.FC<OnlineHubModalProps> = ({
               )}
 
               {!account ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Google Sign-In (Firebase Auth + Cloud Save) */}
-                  <div className="p-5 rounded-xl bg-[#0F1E29] border border-[#2C4D63] space-y-3">
-                    <div className="flex items-center gap-2 text-[#7DD3FC] font-bold text-sm">
-                      <Cloud className="w-5 h-5" />
-                      {hi ? 'Google अकाउंट व क्लाउड सेव' : 'Google Account & Cloud Save'}
-                    </div>
-                    <p className="text-xs text-[#9BB0BE] leading-relaxed">
-                      {hi
-                        ? 'Google से साइन इन करें ताकि आपकी प्रगति, हथियार, स्किन और उपलब्धियाँ सुरक्षित क्लाउड में सिंक रहें और दूसरे डिवाइस पर माइग्रेट हो सकें।'
-                        : 'Sign in with Google via Firebase Authentication to unlock cross-device Cloud Save, conflict-safe sync, and persistent creator identity.'}
-                    </p>
-                    <button
-                      type="button"
-                      data-testid="google-signin-btn"
-                      disabled={authBusy || !isOnline}
-                      onClick={() => void handleGoogleLogin()}
-                      className="w-full py-2.5 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] disabled:opacity-40 text-[#091117] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <LogIn className="w-4 h-4" />
-                      {authBusy ? 'Signing in…' : hi ? 'Google से साइन इन करें' : 'Continue with Google'}
-                    </button>
+                <div className="p-4 rounded-xl bg-[#0F1E29] border border-[#2C4D63] space-y-3">
+                  <div className="flex items-center gap-2 text-[#7DD3FC] font-bold text-sm">
+                    <Cloud className="w-4 h-4" />
+                    {hi ? 'Google अकाउंट व क्लाउड सेव' : 'Google Account & Cloud Save'}
                   </div>
-
-                  {/* Guest Mode */}
-                  <form
-                    onSubmit={handleGuestLogin}
-                    className="p-5 rounded-xl bg-[#0F1E29] border border-[#243E50] space-y-3"
+                  <p className="text-xs text-[#9BB0BE] leading-relaxed">
+                    {firebaseEmail
+                      ? hi
+                        ? `${firebaseEmail} के रूप में साइन इन। क्लाउड सेव सिंक करने के लिए सिंक बटन उपयोग करें।`
+                        : `Signed in as ${firebaseEmail}. Cloud sync and multiplayer link automatically when online services are reachable.`
+                      : hi
+                        ? 'Google से साइन इन करें ताकि आपकी प्रगति और उपलब्धियाँ सुरक्षित क्लाउड में सिंक रहें।'
+                        : 'Sign in with Google via Firebase Authentication to unlock cross-device Cloud Save and multiplayer.'}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="google-signin-btn"
+                    disabled={authBusy || !isOnline}
+                    onClick={() => void handleGoogleLogin()}
+                    className="w-full py-2.5 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] disabled:opacity-40 text-[#091117] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <div className="flex items-center gap-2 text-[#6EE7B7] font-bold text-sm">
-                      <Shield className="w-5 h-5" />
-                      {hi ? 'गेस्ट मोड (तुरंत ऑनलाइन खेलें)' : 'Guest Mode (Instant Online Play)'}
-                    </div>
-                    <p className="text-xs text-[#9BB0BE] leading-relaxed">
-                      {hi
-                        ? 'बिना ईमेल के तुरंत मल्टीप्लेयर, PvP एरीना, फ्रेंड सिस्टम और कम्युनिटी लेवल खेलें। आपकी प्रगति स्थानीय रूप से सेव रहेगी।'
-                        : 'Jump straight into live multiplayer rooms, PvP arenas, chat, and community levels with a unique ST-XXXXXX player ID. Progress stays saved locally.'}
-                    </p>
-                    <input
-                      type="text"
-                      data-testid="guest-username-input"
-                      value={guestNameInput}
-                      onChange={(e) => setGuestNameInput(e.target.value)}
-                      minLength={2}
-                      maxLength={20}
-                      placeholder="Choose display name…"
-                      className="w-full px-3 py-2 rounded-lg bg-[#081219] border border-[#243D4F] text-white text-xs"
-                    />
-                    <button
-                      type="submit"
-                      data-testid="guest-connect-btn"
-                      disabled={authBusy || !isOnline}
-                      className="w-full py-2.5 rounded-lg bg-[#10B981] hover:bg-[#34D399] disabled:opacity-40 text-[#052E16] font-bold text-xs cursor-pointer"
-                    >
-                      {authBusy ? 'Connecting…' : hi ? 'गेस्ट के रूप में ऑनलाइन जुड़ें' : 'Connect as Guest'}
-                    </button>
-                  </form>
+                    <LogIn className="w-4 h-4" />
+                    {authBusy ? 'Syncing…' : hi ? 'Google से सिंक करें' : 'Sync Google Session'}
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-4">

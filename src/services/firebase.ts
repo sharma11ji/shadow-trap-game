@@ -14,6 +14,7 @@ import {
   doc,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -46,8 +47,31 @@ export interface FirestoreErrorInfo {
 }
 
 const app: FirebaseApp = initializeApp(firebaseConfig);
-// CRITICAL: Explicitly pass firestoreDatabaseId from firebase-applet-config.json
-export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createFirestoreInstance(): Firestore {
+  // CRITICAL: Explicitly pass firestoreDatabaseId from firebase-applet-config.json
+  if (typeof window === 'undefined') {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+  try {
+    // Use HTTP long-polling to avoid WebChannel streaming hangs/aborts behind proxies,
+    // mobile carriers, VPNs, and sandboxed preview iframes (real-time multiplayer uses WS).
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 20 },
+        ignoreUndefinedProperties: true,
+      },
+      firebaseConfig.firestoreDatabaseId,
+    );
+  } catch {
+    // Already initialized (e.g. hot reload) — reuse existing instance
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db: Firestore = createFirestoreInstance();
 export const auth: Auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -68,6 +92,20 @@ export function toAuthenticatedPlayer(user: User | null): AuthenticatedPlayer | 
     photoURL: user.photoURL ?? null,
     emailVerified: Boolean(user.emailVerified),
   };
+}
+
+export function isFirestoreOfflineError(error: unknown): boolean {
+  if (!error) return false;
+  const code = typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : '';
+  if (code === 'unavailable') return true;
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    msg.includes('client is offline') ||
+    msg.includes('could not reach cloud firestore backend') ||
+    msg.includes('backend didn\'t respond') ||
+    msg.includes('network error') ||
+    msg.includes('failed to fetch')
+  );
 }
 
 export function handleFirestoreError(
@@ -97,20 +135,41 @@ export function handleFirestoreError(
 }
 
 let connectionTested = false;
+let connectionTestPromise: Promise<boolean> | null = null;
 
 export async function testFirestoreConnection(): Promise<boolean> {
   if (connectionTested) return true;
-  connectionTested = true;
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration (Firestore client is offline).');
-      return false;
-    }
-    return true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
   }
+  if (connectionTestPromise) return connectionTestPromise;
+
+  connectionTestPromise = (async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+        connectionTested = true;
+        return true;
+      } catch (error) {
+        if (isFirestoreOfflineError(error)) {
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            continue;
+          }
+          console.error('Please check your Firebase configuration (Firestore client is offline).');
+          return false;
+        }
+        // Any server response (e.g. NOT_FOUND / permission-denied) proves backend is reachable
+        connectionTested = true;
+        return true;
+      }
+    }
+    return false;
+  })().finally(() => {
+    connectionTestPromise = null;
+  });
+
+  return connectionTestPromise;
 }
 
 // Run startup connection check once in browser environments

@@ -68,15 +68,15 @@ export const SaveProgressModal: React.FC<SaveProgressModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#050A0F]/88"
+      className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-[#050A0F]/88"
       role="dialog"
       aria-modal="true"
       aria-label="Save Progress"
     >
-      <div className="w-full max-w-xl max-h-[90vh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1D313E]">
+      <div className="w-full max-w-xl max-h-[92dvh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#1D313E]">
           <div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F8FAFC] tracking-wide">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] tracking-wide">
               {hi ? 'प्रोग्रेस सेव और बैकअप' : 'Save Progress & Backup'}
             </h2>
             <p className="text-xs text-[#94A9B8] mt-0.5 tabular-nums">
@@ -87,13 +87,13 @@ export const SaveProgressModal: React.FC<SaveProgressModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close save progress"
-            className="w-10 h-10 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto flex flex-col gap-5">
+        <div className="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
           {/* Campaign Summary Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="p-3 rounded-lg bg-[#101F2A] border border-[#213847]">

@@ -15,7 +15,7 @@ import {
 import { sanitizeSaveData } from '../game/storage';
 import type { CommunityLevelRecord, PlayerAccountProfile } from '../game/onlineTypes';
 import type { SaveData } from '../game/types';
-import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, isFirestoreOfflineError, OperationType } from './firebase';
 
 function stripUndefinedDeep<T>(input: T): T {
   if (Array.isArray(input)) {
@@ -85,6 +85,9 @@ export async function syncPublicPlayerProfileToFirestore(
       });
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      return;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -118,6 +121,9 @@ export async function fetchCloudSaveFromFirestore(): Promise<{
       clientUpdatedAt: data.clientUpdatedAt || new Date().toISOString(),
     };
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error('Cloud sync temporarily unavailable (offline). Using local progress.');
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -160,6 +166,9 @@ export async function uploadCloudSaveToFirestore(save: SaveData): Promise<void> 
       });
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      throw new Error('Cloud save unavailable while offline. Progress is saved on this device.');
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
