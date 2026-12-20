@@ -1,4 +1,4 @@
-import { SKIN_BY_ID, WORLD_BY_ID, WORLDS } from './constants';
+import { SKIN_BY_ID, WORLD_BY_ID } from './constants';
 import { EMOTE_LIST, type MultiplayerRoomState, type SharedBossState } from './onlineTypes';
 import { WEAPON_BY_ID } from './v3data';
 import {
@@ -45,24 +45,29 @@ export class GameRenderer {
       phase: i * 0.9,
     }));
 
-    if (typeof Image !== 'undefined') {
-      for (const w of WORLDS) {
-        const img = new Image();
-        img.referrerPolicy = 'no-referrer';
-        const entry: BgCacheEntry = { img, loaded: false };
-        img.onload = () => {
-          entry.loaded = true;
-          this.bakedBgKey = '';
-        };
-        img.src = w.bgImage;
-        this.bgCache.set(w.id, entry);
-      }
-    }
+    // Lazy-load world background images on demand inside ensureBakedBackground
+    // so low/mid-range Android devices only decode the active world texture.
+  }
+
+  private ensureWorldBgLoaded(world: WorldTheme): BgCacheEntry | null {
+    if (typeof Image === 'undefined') return null;
+    const existing = this.bgCache.get(world.id);
+    if (existing) return existing;
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    const entry: BgCacheEntry = { img, loaded: false };
+    img.onload = () => {
+      entry.loaded = true;
+      this.bakedBgKey = '';
+    };
+    img.src = world.bgImage;
+    this.bgCache.set(world.id, entry);
+    return entry;
   }
 
   private ensureBakedBackground(world: WorldTheme, width: number, height: number): HTMLCanvasElement | null {
     if (typeof document === 'undefined') return null;
-    const cached = this.bgCache.get(world.id);
+    const cached = this.ensureWorldBgLoaded(world);
     const loadedFlag = cached?.loaded ? '1' : '0';
     const key = `${world.id}|${width}|${height}|${loadedFlag}`;
     if (this.bakedBgCanvas && this.bakedBgKey === key) {
@@ -138,9 +143,14 @@ export class GameRenderer {
     // 2.5. Living World Backdrop (Clouds, Waterfalls, Wind-Swaying Trees, Flying Birds/Bats/Wisps)
     drawLivingWorldBackdrop(ctx, sim, camX, viewW, t);
 
-    // 3. Diegetic Signpost on early levels near spawn
-    if (sim.level.number <= 2 && sim.gameMode !== 'survival' && sim.gameMode !== 'endless_survival') {
-      this.drawSignpost(ctx, sim.level.spawnX + 128, 624);
+    // 3. Diegetic Signpost & minimal world-space mechanic cues on early levels (1-4)
+    if (sim.gameMode !== 'survival' && sim.gameMode !== 'endless_survival') {
+      if (sim.level.number <= 2) {
+        this.drawSignpost(ctx, sim.level.spawnX + 128, 624);
+      }
+      if (sim.level.number <= 4) {
+        this.drawEarlyWorldCues(ctx, sim, camX, viewW, t);
+      }
     }
 
     // 4. Exit Gate & Checkpoints
@@ -160,7 +170,7 @@ export class GameRenderer {
     this.drawBreakables(ctx, sim, camX, viewW, t);
 
     // 6. Traps (Spikes, Timed Spikes, Pendulums, Spinning Sawblades) + v9 Precision Traps + v10 Special Challenges & Trap Bosses
-    this.drawTraps(ctx, sim, t);
+    this.drawTraps(ctx, sim, camX, viewW, t);
     drawPrecisionTrapsAndFloors(ctx, sim, camX, viewW, t);
     drawSpecialChallengesWorld(ctx, sim, camX, viewW, t);
 
@@ -173,7 +183,7 @@ export class GameRenderer {
     this.drawShadowSystem(ctx, sim, t);
 
     // 9. Enemies, Boss & All Projectiles (Enemy + Player Charged Energy Waves)
-    this.drawEnemies(ctx, sim, t);
+    this.drawEnemies(ctx, sim, camX, viewW, t);
     this.drawBoss(ctx, sim, t);
     this.drawProjectiles(ctx, sim, t);
     this.drawPlayerProjectiles(ctx, sim, t);
@@ -365,6 +375,61 @@ export class GameRenderer {
     ctx.lineTo(x - 4, groundY - 29);
     ctx.stroke();
     ctx.restore();
+  }
+
+  private drawEarlyWorldCues(
+    ctx: CanvasRenderingContext2D,
+    sim: SimulationState,
+    camX: number,
+    viewW: number,
+    t: number,
+  ): void {
+    const px = sim.player.x + sim.player.w * 0.5;
+    const py = sim.player.y + sim.player.h * 0.5;
+    const bob = Math.sin(t * 4.5) * 4;
+    const drawGlyph = (x: number, y: number, glyph: string, color: string) => {
+      if (x < camX - 80 || x > camX + viewW + 80) return;
+      const dist = Math.hypot(px - x, py - y);
+      if (dist > 280) return;
+      const alpha = Math.max(0, Math.min(0.85, (280 - dist) / 140));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(6, 7, 12, 0.88)';
+      ctx.strokeText(glyph, x, y + bob);
+      ctx.fillStyle = color;
+      ctx.fillText(glyph, x, y + bob);
+      ctx.restore();
+    };
+
+    // Level 1: Jump cue near first elevated platform gap & Key beacon
+    if (sim.level.number === 1) {
+      drawGlyph(sim.level.spawnX + 195, sim.level.spawnY - 18, '↑', '#F8FAFC');
+      const firstKey = sim.level.keys.find((k) => !sim.keysCollected.has(k.id));
+      if (firstKey) {
+        drawGlyph(firstKey.x, firstKey.y - 34, '↓', '#FDE68A');
+      }
+    }
+
+    // Levels 1-3: Attack cue above the first living enemy when approached
+    if (sim.level.number <= 3) {
+      const firstEnemy = sim.enemies.find((e) => !e.dead);
+      if (firstEnemy) {
+        drawGlyph(firstEnemy.x + 18, firstEnemy.y - 32, '⚔', '#FB7185');
+      }
+    }
+
+    // Levels 1-4: Dash / Jump cue near first jump pad or breakable wall
+    const firstPad = sim.jumpPads[0];
+    if (firstPad) {
+      drawGlyph(firstPad.x + firstPad.w * 0.5, firstPad.y - 36, '⇑', '#38BDF8');
+    }
+    const firstBreakable = sim.breakables.find((b) => !b.broken);
+    if (firstBreakable) {
+      drawGlyph(firstBreakable.x + firstBreakable.w * 0.5, firstBreakable.y - 22, '⚔', '#FBBF24');
+    }
   }
 
   private drawPlatforms(
@@ -849,8 +914,17 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  private drawTraps(ctx: CanvasRenderingContext2D, sim: SimulationState, t: number): void {
+  private drawTraps(
+    ctx: CanvasRenderingContext2D,
+    sim: SimulationState,
+    camX: number,
+    viewW: number,
+    t: number,
+  ): void {
+    const minX = camX - 180;
+    const maxX = camX + viewW + 180;
     for (const trap of sim.traps) {
+      if (trap.x + (trap.w || 0) < minX || trap.x > maxX) continue;
       if (trap.kind === 'spikes' || trap.kind === 'timed_spikes') {
         const count = Math.max(2, Math.floor(trap.w / 16));
         const sw = trap.w / count;
@@ -869,6 +943,11 @@ export class GameRenderer {
         const jitterX = isTelegraph ? Math.sin(t * 60) * 1.5 : 0;
 
         ctx.save();
+        if (isTelegraph) {
+          // Crisp low-cost amber telegraph bar so rising spikes read unmistakably on mobile
+          ctx.fillStyle = `rgba(251, 191, 36, ${0.28 + Math.abs(Math.sin(t * 14)) * 0.36})`;
+          ctx.fillRect(trap.x - 2, baseY - 8, trap.w + 4, 8);
+        }
         for (let i = 0; i < count; i++) {
           const sx = trap.x + i * sw + jitterX;
           ctx.beginPath();
@@ -1270,9 +1349,18 @@ export class GameRenderer {
     }
   }
 
-  private drawEnemies(ctx: CanvasRenderingContext2D, sim: SimulationState, t: number): void {
+  private drawEnemies(
+    ctx: CanvasRenderingContext2D,
+    sim: SimulationState,
+    camX: number,
+    viewW: number,
+    t: number,
+  ): void {
+    const minX = camX - 160;
+    const maxX = camX + viewW + 160;
     for (const e of sim.enemies) {
       if (e.dead && e.koTimer <= 0) continue;
+      if (e.x < minX || e.x > maxX) continue;
 
       ctx.save();
       if (e.dead) {
@@ -1284,6 +1372,27 @@ export class GameRenderer {
       const isTelegraph = e.state === 'telegraph';
       const flash = e.hitFlashTimer > 0;
       const isFlying = e.kind === 'swooper' || e.kind === 'demon';
+
+      // Fast canvas telegraph warning ring & hit-impact confirmation burst (zero shadowBlur)
+      if (!e.dead && isTelegraph) {
+        const cx = isFlying ? e.x : e.x + 18;
+        const cy = isFlying ? e.y : e.y + 18;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 24);
+        ctx.strokeStyle = `rgba(244, 63, 94, ${0.42 + pulse * 0.48})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 + pulse * 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (!e.dead && flash) {
+        const cx = isFlying ? e.x : e.x + 18;
+        const cy = isFlying ? e.y : e.y + 18;
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.88)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22 + (0.14 - Math.min(0.14, e.hitFlashTimer)) * 85, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Mini Enemy HP bar when damaged
       if (!e.dead && e.hp < e.maxHp) {

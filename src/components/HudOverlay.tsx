@@ -109,44 +109,41 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* TOP PERIMETER ROW: Ultra-compact Health/Energy, Center Telemetry, and Pause */}
       <div className="relative z-10 flex items-start justify-between gap-2">
-        {/* TOP LEFT: Slim Health Bar + Energy Bar */}
+        {/* TOP LEFT: Ultra-minimal Slim Health Bar + Energy Bar (no numeric clutter) */}
         <div
-          className={`flex flex-col gap-1 ${
-            hud.gameMode === 'endless_survival' ? 'w-[104px] sm:w-[140px]' : 'w-[116px] sm:w-[148px]'
+          className={`flex flex-col gap-1 pt-0.5 pl-0.5 ${
+            hud.gameMode === 'endless_survival' ? 'w-[86px] sm:w-[116px]' : 'w-[92px] sm:w-[124px]'
           }`}
         >
           {/* Health Bar */}
           <div
             data-testid="hud-health-bar"
             aria-label={`Health ${hud.hearts} of ${hud.maxHearts}`}
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-1"
           >
-            <Heart className="w-3.5 h-3.5 text-[#F43F5E] fill-[#F43F5E] shrink-0" />
-            <div className="flex-1 h-2 rounded-full bg-[#0B0C14]/80 border border-white/[0.1] overflow-hidden">
+            <Heart className="w-3 h-3 text-[#F43F5E] fill-[#F43F5E] shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]" />
+            <div className="flex-1 h-1.5 rounded-full bg-[#090B12]/70 overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#F43F5E] transition-all duration-150"
                 style={{ width: `${hpPct}%` }}
               />
             </div>
-            <span className="text-[11px] font-semibold text-[#F8FAFC] tabular-nums w-6 text-right hud-text-stroke">
-              {hud.hearts}/{hud.maxHearts}
-            </span>
           </div>
 
           {/* Energy Bar */}
           <div
             data-testid="hud-energy-bar"
             aria-label={`Energy ${Math.round(energyPct)}%`}
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-1"
           >
             <Zap
-              className={`w-3.5 h-3.5 shrink-0 ${
+              className={`w-3 h-3 shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${
                 hud.transformed || transformReady
                   ? 'text-[#A78BFA] fill-[#A78BFA]'
                   : 'text-[#38BDF8] fill-[#38BDF8]'
               }`}
             />
-            <div className="flex-1 h-1.5 rounded-full bg-[#0B0C14]/80 border border-white/[0.1] overflow-hidden">
+            <div className="flex-1 h-1 rounded-full bg-[#090B12]/65 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-150 ${
                   hud.transformed || transformReady ? 'bg-[#8B5CF6]' : 'bg-[#38BDF8]'
@@ -154,9 +151,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 style={{ width: `${energyPct}%` }}
               />
             </div>
-            <span className="text-[11px] font-semibold text-[#CBD5E1] tabular-nums w-6 text-right hud-text-stroke">
-              {Math.round(energyPct)}%
-            </span>
           </div>
         </div>
 
@@ -234,18 +228,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         ) : !isMultiplayer ? (
           <div
             data-testid="hud-level-progress"
-            className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#0B0C14]/55 border border-white/[0.08] text-[11px] font-semibold tabular-nums text-[#F8FAFC]"
+            className="flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold tabular-nums text-[#F8FAFC]/85 hud-text-stroke"
           >
             <span className="text-[#38BDF8]">
-              {hi ? `लेवल ${hud.levelNumber}` : `Lv.${hud.levelNumber}`}
+              {hud.levelNumber}
             </span>
             {hud.totalKeys > 0 && (
               <>
-                <span className="text-white/20">·</span>
-                <span className="text-[#CBD5E1]">
-                  {hi
-                    ? `चाबी ${hud.keysCollected}/${hud.totalKeys}`
-                    : `${hud.keysCollected}/${hud.totalKeys}`}
+                <span className="text-white/30">·</span>
+                <span className={hud.keysCollected >= hud.totalKeys ? 'text-[#FDE68A]' : 'text-[#CBD5E1]/90'}>
+                  {hud.keysCollected}/{hud.totalKeys}
                 </span>
               </>
             )}
@@ -254,7 +246,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           <div />
         )}
 
-        {/* TOP RIGHT: Compact Circular Pause Icon */}
+        {/* TOP RIGHT: Whisper-quiet Compact Circular Pause Icon */}
         <div className="pointer-events-auto">
           <button
             type="button"
@@ -266,9 +258,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               e.currentTarget.blur();
               onPause();
             }}
-            className="relative w-9 h-9 rounded-full bg-[#090B12]/48 hover:bg-[#7C3AED]/30 active:bg-[#7C3AED]/48 active:border-[#A78BFA] active:scale-90 border border-white/22 text-white shadow-[0_2px_10px_rgba(0,0,0,0.42)] flex items-center justify-center transition-all cursor-pointer before:content-[''] before:absolute before:-inset-1"
+            className="relative w-8 h-8 rounded-full bg-[#090B12]/38 hover:bg-[#7C3AED]/30 active:bg-[#7C3AED]/48 active:scale-90 border border-white/15 text-white/90 flex items-center justify-center transition-transform cursor-pointer before:content-[''] before:absolute before:-inset-1.5"
           >
-            <Pause className="w-4 h-4" />
+            <Pause className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

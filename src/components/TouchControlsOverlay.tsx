@@ -27,19 +27,44 @@ interface TouchControlsOverlayProps {
 }
 
 const CIRCLE_IDLE =
-  'rounded-full bg-[#090B12]/46 border border-white/22 text-white shadow-[0_2px_10px_rgba(0,0,0,0.45)] flex items-center justify-center pointer-events-none transition-all duration-75';
+  'rounded-full bg-[#090B12]/38 border border-white/18 text-white/95 flex items-center justify-center pointer-events-none transition-transform duration-75';
 
 const JUMP_IDLE =
-  'rounded-full bg-[#090B12]/50 border border-white/30 text-white shadow-[0_2px_12px_rgba(0,0,0,0.48)] flex items-center justify-center pointer-events-none transition-all duration-75';
+  'rounded-full bg-[#090B12]/42 border border-white/25 text-white flex items-center justify-center pointer-events-none transition-transform duration-75';
 
 const CIRCLE_ACTIVE =
-  'rounded-full bg-[#7C3AED]/48 border border-[#A78BFA] text-white shadow-[0_0_10px_rgba(124,58,237,0.34)] scale-[0.92] flex items-center justify-center pointer-events-none transition-all duration-75';
+  'rounded-full bg-[#7C3AED]/48 border border-[#A78BFA] text-white scale-[0.92] flex items-center justify-center pointer-events-none transition-transform duration-75';
 
 const SPECIAL_READY =
-  'rounded-full bg-[#7C3AED]/30 border border-[#A78BFA]/85 text-white shadow-[0_0_10px_rgba(124,58,237,0.28)] flex items-center justify-center pointer-events-none transition-all duration-75';
+  'rounded-full bg-[#7C3AED]/28 border border-[#A78BFA]/80 text-white flex items-center justify-center pointer-events-none transition-transform duration-75';
 
 const CIRCLE_COOLDOWN =
-  'rounded-full bg-[#090B12]/32 border border-white/12 text-white/60 flex items-center justify-center pointer-events-none transition-all duration-75';
+  'relative rounded-full bg-[#090B12]/28 border border-white/10 text-white/40 flex items-center justify-center pointer-events-none transition-transform duration-75';
+
+const CooldownRing: React.FC<{ progress: number }> = ({ progress }) => {
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, progress));
+  return (
+    <svg
+      className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+      viewBox="0 0 100 100"
+      aria-hidden="true"
+    >
+      <circle
+        cx="50"
+        cy="50"
+        r={r}
+        fill="none"
+        stroke="rgba(167,139,250,0.75)"
+        strokeWidth="5"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - clamped)}
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
 
 const HIT_WRAPPER =
   'bg-transparent border-0 p-0 rounded-full flex items-center justify-center touch-none select-none cursor-pointer focus:outline-none';
@@ -600,15 +625,13 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
               }
               style={{ width: `${secPx}px`, height: `${secPx}px` }}
             >
-              {dashOnCooldown ? (
-                <span className="text-[11px] font-bold tabular-nums">{dashCooldown.toFixed(1)}</span>
-              ) : (
-                <Zap
-                  strokeWidth={2.2}
-                  className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
-                  style={{ width: `${secondaryIconSizePx}px`, height: `${secondaryIconSizePx}px` }}
-                />
+              {dashOnCooldown && (
+                <CooldownRing progress={1 - Math.min(1, dashCooldown / 1.55)} />
               )}
+              <Zap
+                strokeWidth={2.2}
+                style={{ width: `${secondaryIconSizePx}px`, height: `${secondaryIconSizePx}px` }}
+              />
             </span>
           </button>
         )}
@@ -656,15 +679,13 @@ export const TouchControlsOverlay: React.FC<TouchControlsOverlayProps> = ({
               }
               style={{ width: `${secPx}px`, height: `${secPx}px` }}
             >
-              {specialOnCooldown ? (
-                <span className="text-[11px] font-bold tabular-nums">{Math.ceil(specialCooldown)}</span>
-              ) : (
-                <Sparkles
-                  strokeWidth={2.2}
-                  className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
-                  style={{ width: `${secondaryIconSizePx}px`, height: `${secondaryIconSizePx}px` }}
-                />
+              {specialOnCooldown && (
+                <CooldownRing progress={1 - Math.min(1, specialCooldown / 10)} />
               )}
+              <Sparkles
+                strokeWidth={2.2}
+                style={{ width: `${secondaryIconSizePx}px`, height: `${secondaryIconSizePx}px` }}
+              />
             </span>
           </button>
         )}

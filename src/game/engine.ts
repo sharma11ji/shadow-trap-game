@@ -1548,7 +1548,7 @@ function damageEnemy(
     }
   }
 
-  sim.hitstopTimer = Math.max(sim.hitstopTimer, stealthStrike || isCrit ? 0.052 : 0.026);
+  sim.hitstopTimer = Math.max(sim.hitstopTimer, stealthStrike || isCrit ? 0.064 : 0.036);
   addTrauma(sim, stealthStrike || isCrit ? 0.3 : 0.14);
   spawnParticles(sim, ex, ey, isCrit ? 16 : 9, isCrit ? '#FDE047' : '#FB7185', 55, 210, 180, 2.5, 5);
   if (!stealthStrike) {

@@ -1,22 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AchievementsModal } from './components/AchievementsModal';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppUpdateOverlay } from './components/AppUpdateOverlay';
-import { CommunityLevelsModal } from './components/CommunityLevelsModal';
-import { DailyChallengeModal } from './components/DailyChallengeModal';
-import { EndlessSurvivalModal } from './components/EndlessSurvivalModal';
-import { GameCanvas, type TouchInputBridge } from './components/GameCanvas';
-import { GameModals, OpenWorldPauseModal } from './components/GameModals';
-import { GameModesModal } from './components/GameModesModal';
+import type { TouchInputBridge } from './components/GameCanvas';
+import { GameModals } from './components/GameModals';
 import { HudOverlay } from './components/HudOverlay';
-import { LevelEditorModal } from './components/LevelEditorModal';
-import { LevelSelectModal } from './components/LevelSelectModal';
-import { MultiplayerHudOverlay } from './components/MultiplayerHudOverlay';
-import {
-  OnlineHubModal,
-  type CloudConflictPayload,
-  type OnlineHubTab,
-} from './components/OnlineHubModal';
-import { ProfileModal } from './components/ProfileModal';
+import { ModesDrawer } from './components/ModesDrawer';
+import type { CloudConflictPayload, OnlineHubTab } from './components/OnlineHubModal';
 import {
   OnlineConnectionErrorOverlay,
   PWAInstallBanner,
@@ -24,20 +12,78 @@ import {
   PWAInstalledToast,
   PWAUpdateToast,
 } from './components/PWAOverlay';
-import { SaveProgressModal } from './components/SaveProgressModal';
-import { SettingsModal } from './components/SettingsModal';
-import { ShopModal } from './components/ShopModal';
-import { StoryDialogueOverlay } from './components/StoryDialogueOverlay';
-import { InventoryCraftingModal } from './components/InventoryCraftingModal';
-import { NpcDialogueModal } from './components/NpcDialogueModal';
-import { OpenWorldCanvas, type OpenWorldCanvasHandle } from './components/OpenWorldCanvas';
-import { OpenWorldHud } from './components/OpenWorldHud';
-import { StoryEndingModal } from './components/StoryEndingModal';
-import { WorldMapModal } from './components/WorldMapModal';
+import type { OpenWorldCanvasHandle } from './components/OpenWorldCanvas';
 import { MinimalTitleLogoSvg } from './components/GameIcons';
 import { LoginScreen } from './components/LoginScreen';
 import { RotateDeviceOverlay } from './components/RotateDeviceOverlay';
 import { TitleScreen } from './components/TitleScreen';
+
+const AchievementsModal = lazy(() =>
+  import('./components/AchievementsModal').then((m) => ({ default: m.AchievementsModal })),
+);
+const CommunityLevelsModal = lazy(() =>
+  import('./components/CommunityLevelsModal').then((m) => ({ default: m.CommunityLevelsModal })),
+);
+const DailyChallengeModal = lazy(() =>
+  import('./components/DailyChallengeModal').then((m) => ({ default: m.DailyChallengeModal })),
+);
+const EndlessSurvivalModal = lazy(() =>
+  import('./components/EndlessSurvivalModal').then((m) => ({ default: m.EndlessSurvivalModal })),
+);
+const GameCanvas = lazy(() =>
+  import('./components/GameCanvas').then((m) => ({ default: m.GameCanvas })),
+);
+const OpenWorldPauseModal = lazy(() =>
+  import('./components/GameModals').then((m) => ({ default: m.OpenWorldPauseModal })),
+);
+const GameModesModal = lazy(() =>
+  import('./components/GameModesModal').then((m) => ({ default: m.GameModesModal })),
+);
+const LevelEditorModal = lazy(() =>
+  import('./components/LevelEditorModal').then((m) => ({ default: m.LevelEditorModal })),
+);
+const LevelSelectModal = lazy(() =>
+  import('./components/LevelSelectModal').then((m) => ({ default: m.LevelSelectModal })),
+);
+const MultiplayerHudOverlay = lazy(() =>
+  import('./components/MultiplayerHudOverlay').then((m) => ({ default: m.MultiplayerHudOverlay })),
+);
+const OnlineHubModal = lazy(() =>
+  import('./components/OnlineHubModal').then((m) => ({ default: m.OnlineHubModal })),
+);
+const ProfileModal = lazy(() =>
+  import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })),
+);
+const SaveProgressModal = lazy(() =>
+  import('./components/SaveProgressModal').then((m) => ({ default: m.SaveProgressModal })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+const ShopModal = lazy(() =>
+  import('./components/ShopModal').then((m) => ({ default: m.ShopModal })),
+);
+const StoryDialogueOverlay = lazy(() =>
+  import('./components/StoryDialogueOverlay').then((m) => ({ default: m.StoryDialogueOverlay })),
+);
+const InventoryCraftingModal = lazy(() =>
+  import('./components/InventoryCraftingModal').then((m) => ({ default: m.InventoryCraftingModal })),
+);
+const NpcDialogueModal = lazy(() =>
+  import('./components/NpcDialogueModal').then((m) => ({ default: m.NpcDialogueModal })),
+);
+const OpenWorldCanvas = lazy(() =>
+  import('./components/OpenWorldCanvas').then((m) => ({ default: m.OpenWorldCanvas })),
+);
+const OpenWorldHud = lazy(() =>
+  import('./components/OpenWorldHud').then((m) => ({ default: m.OpenWorldHud })),
+);
+const StoryEndingModal = lazy(() =>
+  import('./components/StoryEndingModal').then((m) => ({ default: m.StoryEndingModal })),
+);
+const WorldMapModal = lazy(() =>
+  import('./components/WorldMapModal').then((m) => ({ default: m.WorldMapModal })),
+);
 import { soundEngine } from './game/audio';
 import { createDefaultOpenWorldSave } from './game/openWorldSystems';
 import type { EndingId, NpcDef, OpenWorldHudSnapshot } from './game/openWorldTypes';
@@ -315,6 +361,7 @@ export default function App() {
 
   // Modals (Unified minimalist UI)
   const [showLevelsModal, setShowLevelsModal] = useState(false);
+  const [showModesDrawer, setShowModesDrawer] = useState(false);
   const [showShopModal, setShowShopModal] = useState(false);
   const [showModesModal, setShowModesModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -1881,7 +1928,7 @@ export default function App() {
     <div className="relative w-full h-full overflow-hidden bg-[#09090F]">
       {/* SHADOW TRAP 5.0: Open World Adventure Mode */}
       {openWorldActive && (
-        <>
+        <Suspense fallback={<div className="fixed inset-0 bg-[#09090F]" />}>
           <OpenWorldCanvas
             save={save}
             paused={
@@ -2006,28 +2053,30 @@ export default function App() {
               onReturnTitle={handleExitOpenWorld}
             />
           )}
-        </>
+        </Suspense>
       )}
 
       {/* Campaign / PvP / Raid / Modes Game Canvas (mounted when active / paused / end modal) */}
       {!openWorldActive && phase !== 'title' && (
-        <GameCanvas
-          levelNumber={levelNumber}
-          survivalWorld={survivalWorld}
-          customLevelDef={customLevelDef}
-          multiplayerRoom={multiplayerRoom}
-          localUid={account?.uid ?? null}
-          runNonce={runNonce}
-          phase={phase}
-          dialogueOpen={Boolean(activeDialogue)}
-          simConfig={simConfig}
-          touchBridgeRef={touchBridgeRef}
-          onHudUpdate={setHud}
-          onRunEnd={handleRunEnd}
-          onPauseToggle={handlePauseToggle}
-          onQuickRestart={handleQuickRestart}
-          onMuteToggle={handleToggleSound}
-        />
+        <Suspense fallback={<div className="fixed inset-0 bg-[#09090F]" />}>
+          <GameCanvas
+            levelNumber={levelNumber}
+            survivalWorld={survivalWorld}
+            customLevelDef={customLevelDef}
+            multiplayerRoom={multiplayerRoom}
+            localUid={account?.uid ?? null}
+            runNonce={runNonce}
+            phase={phase}
+            dialogueOpen={Boolean(activeDialogue)}
+            simConfig={simConfig}
+            touchBridgeRef={touchBridgeRef}
+            onHudUpdate={setHud}
+            onRunEnd={handleRunEnd}
+            onPauseToggle={handlePauseToggle}
+            onQuickRestart={handleQuickRestart}
+            onMuteToggle={handleToggleSound}
+          />
+        </Suspense>
       )}
 
       {/* Cinematic Minimalist Main Menu */}
@@ -2036,9 +2085,49 @@ export default function App() {
           save={save}
           onPlay={() => setShowLevelsModal(true)}
           onContinue={handleStartFromTitle}
+          onOpenModes={() => setShowModesDrawer(true)}
           onOpenSettings={() => setShowSettingsModal(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onOpenShop={() => setShowShopModal(true)}
+        />
+      )}
+
+      {/* Compact Modes Drawer (keeps Title Screen clutter-free while preserving every mode) */}
+      {!openWorldActive && phase === 'title' && showModesDrawer && (
+        <ModesDrawer
+          language={save.language}
+          endlessBestScore={save.endlessBestScore ?? 0}
+          onEnterOpenWorld={() => {
+            setShowModesDrawer(false);
+            handleEnterOpenWorld();
+          }}
+          onOpenDaily={() => {
+            setShowModesDrawer(false);
+            setShowDailyModal(true);
+          }}
+          onOpenEndless={() => {
+            setShowModesDrawer(false);
+            setShowEndlessModal(true);
+          }}
+          onOpenTrials={() => {
+            setShowModesDrawer(false);
+            setShowModesModal(true);
+          }}
+          onOpenOnlineHub={() => {
+            setShowModesDrawer(false);
+            setOnlineHubTab('rooms');
+            setShowOnlineHub(true);
+          }}
+          onOpenLevelEditor={() => {
+            setShowModesDrawer(false);
+            setEditorReturnDraft(null);
+            setShowLevelEditor(true);
+          }}
+          onOpenCommunity={() => {
+            setShowModesDrawer(false);
+            setShowCommunityModal(true);
+          }}
+          onClose={() => setShowModesDrawer(false)}
         />
       )}
 
@@ -2100,6 +2189,7 @@ export default function App() {
       )}
 
       {/* Authoritative Multiplayer Match HUD, Live Chat/Emotes & Result Summary */}
+      <Suspense fallback={null}>
       {!openWorldActive && phase !== 'title' && multiplayerRoom && account && (
         <MultiplayerHudOverlay
           room={multiplayerRoom}
@@ -2372,6 +2462,7 @@ export default function App() {
           onClose={() => setShowSaveModal(false)}
         />
       )}
+      </Suspense>
 
       {/* Official Google Play In-App Updates UI (renders only on verified Android Play updates) */}
       <AppUpdateOverlay

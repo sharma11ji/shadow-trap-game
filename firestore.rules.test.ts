@@ -56,7 +56,16 @@ function evaluateDirtyDozenContract(
       if (incoming.uid !== auth.uid || docId !== auth.uid) return 'PERMISSION_DENIED';
       if (typeof incoming.playerCode !== 'string' || !PLAYER_CODE_RE.test(incoming.playerCode)) return 'PERMISSION_DENIED';
       if (typeof incoming.username !== 'string' || !USERNAME_RE.test(incoming.username)) return 'PERMISSION_DENIED';
+      if (incoming.playerLevel !== 1 || incoming.xp !== 0) return 'PERMISSION_DENIED';
+      if (incoming.pvpRating !== 1000 || incoming.pvpWins !== 0 || incoming.pvpLosses !== 0) return 'PERMISSION_DENIED';
       if (incoming.createdAt !== serverTime || incoming.updatedAt !== serverTime) return 'PERMISSION_DENIED';
+      return 'ALLOW';
+    }
+    if (op === 'update') {
+      if (!auth.emailVerified || !incoming || !existing || docId !== auth.uid) return 'PERMISSION_DENIED';
+      const ownerMutable = new Set(['username', 'selectedSkin', 'equippedWeapon', 'online', 'lastSeen', 'updatedAt']);
+      const changed = Object.keys(incoming).filter((k) => incoming[k] !== existing[k]);
+      if (changed.some((k) => !ownerMutable.has(k))) return 'PERMISSION_DENIED';
       return 'ALLOW';
     }
   }
@@ -79,6 +88,8 @@ function evaluateDirtyDozenContract(
     }
     if (op === 'update') {
       if (!auth.emailVerified || !incoming || !existing) return 'PERMISSION_DENIED';
+      const changed = Object.keys(incoming).filter((k) => incoming[k] !== existing[k]);
+      if (changed.includes('playCount')) return 'PERMISSION_DENIED';
       if (incoming.likesCount === (existing.likesCount as number) + 1 && !opts?.likeExistsAfter) {
         return 'PERMISSION_DENIED';
       }
@@ -130,6 +141,15 @@ test('firestore.rules file exists and enforces default deny, Eight Pillars, and 
   assert.match(rules, /match \/contentReports\/\{reportId\}/);
   assert.match(rules, /existsAfter\(/);
   assert.match(rules, /email_verified == true/);
+  // No hardcoded admin email allowed
+  assert.doesNotMatch(rules, /request\.auth\.token\.email\s*==/);
+  assert.doesNotMatch(rules, /amrjkumar848502@gmail\.com/);
+  // No direct client playCount increment rule
+  assert.doesNotMatch(rules, /affectedKeys\(\)\.hasOnly\(\['playCount'/);
+  // Clients cannot write playerLevel/xp on /players
+  assert.match(rules, /incoming\(\)\.playerLevel == 1/);
+  assert.match(rules, /incoming\(\)\.xp == 0/);
+  assert.doesNotMatch(rules, /'equippedWeapon', 'playerLevel', 'xp'/);
 });
 
 test('Dirty Dozen adversarial payloads all return PERMISSION_DENIED', () => {
@@ -299,6 +319,51 @@ test('Dirty Dozen adversarial payloads all return PERMISSION_DENIED', () => {
       status: 'reviewed',
       details: 'x'.repeat(5000),
     }, null),
+    'PERMISSION_DENIED',
+  );
+
+  // 13. Client xp / playerLevel forgery on /players create & update
+  assert.equal(
+    evaluateDirtyDozenContract('create', 'players', 'user_alpha', u1, {
+      uid: 'user_alpha',
+      playerCode: 'ST-AB12CD',
+      username: 'Hero1',
+      selectedSkin: 'lantern_wanderer',
+      equippedWeapon: 'shadow_sword',
+      playerLevel: 99,
+      xp: 99999,
+      pvpRating: 1000,
+      pvpWins: 0,
+      pvpLosses: 0,
+      online: true,
+      lastSeen: 'SERVER_TIME',
+      createdAt: 'SERVER_TIME',
+      updatedAt: 'SERVER_TIME',
+    }, null),
+    'PERMISSION_DENIED',
+  );
+  assert.equal(
+    evaluateDirtyDozenContract(
+      'update',
+      'players',
+      'user_alpha',
+      u1,
+      { username: 'Hero1', xp: 5000, playerLevel: 10 },
+      { username: 'Hero1', xp: 0, playerLevel: 1 },
+    ),
+    'PERMISSION_DENIED',
+  );
+
+  // 14. Direct client playCount increment on community level
+  assert.equal(
+    evaluateDirtyDozenContract(
+      'update',
+      'communityLevels',
+      'lvl_1',
+      u2,
+      { playCount: 2 },
+      { playCount: 1 },
+    ),
     'PERMISSION_DENIED',
   );
 });

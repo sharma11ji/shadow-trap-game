@@ -41,10 +41,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'amrjkumar848502@gmail.com'
-      );
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function isValidSkin(v) {
@@ -249,6 +247,8 @@ service cloud.firestore {
         && isOwner(userId)
         && isValidPlayerProfile(incoming())
         && incoming().uid == request.auth.uid
+        && incoming().playerLevel == 1
+        && incoming().xp == 0
         && incoming().pvpRating == 1000
         && incoming().pvpWins == 0
         && incoming().pvpLosses == 0
@@ -268,7 +268,7 @@ service cloud.firestore {
           (
             isOwner(userId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'username', 'selectedSkin', 'equippedWeapon', 'playerLevel', 'xp',
+              'username', 'selectedSkin', 'equippedWeapon',
               'online', 'lastSeen', 'updatedAt'
             ])
           )
@@ -443,18 +443,13 @@ service cloud.firestore {
               'title', 'description', 'worldId', 'weather', 'difficulty', 'levelData', 'updatedAt'
             ])
           ) ||
-          // Action 2: Increment play count by exactly +1
-          (
-            incoming().diff(existing()).affectedKeys().hasOnly(['playCount', 'updatedAt'])
-            && incoming().playCount == existing().playCount + 1
-          ) ||
-          // Action 3: Atomic Like (+1 with matching /likes/{uid} doc created in same batch)
+          // Action 2: Atomic Like (+1 with matching /likes/{uid} doc created in same batch)
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
             && incoming().likesCount == existing().likesCount + 1
             && existsAfter(/databases/$(database)/documents/communityLevels/$(levelId)/likes/$(request.auth.uid))
           ) ||
-          // Action 4: Atomic Unlike (-1 with matching /likes/{uid} doc deleted in same batch)
+          // Action 3: Atomic Unlike (-1 with matching /likes/{uid} doc deleted in same batch)
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
             && incoming().likesCount == existing().likesCount - 1

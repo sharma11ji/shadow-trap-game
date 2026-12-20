@@ -18,6 +18,7 @@ import type {
   RoomInviteRecord,
 } from '../game/onlineTypes';
 import type { AttackKind, SkinId, WeaponId } from '../game/types';
+import { getApiBase, getWsUrl } from './apiConfig';
 
 export type WsConnectionStatus = 'offline' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -62,6 +63,7 @@ type ListenerMap = {
  */
 class OnlineClient {
   private sessionToken: string | null = null;
+  private guestToken: string | null = null;
   private profile: PlayerAccountProfile | null = null;
   private ws: WebSocket | null = null;
   private status: WsConnectionStatus = 'offline';
@@ -126,7 +128,8 @@ class OnlineClient {
     if (this.sessionToken) {
       headers.Authorization = `Bearer ${this.sessionToken}`;
     }
-    const resp = await fetch(url, { ...options, headers });
+    const targetUrl = /^https?:\/\//i.test(url) ? url : `${getApiBase()}${url}`;
+    const resp = await fetch(targetUrl, { ...options, headers });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       throw new Error((data as { error?: string }).error || `Request failed (${resp.status})`);
@@ -157,26 +160,35 @@ class OnlineClient {
     return data.profile;
   }
 
+  getGuestToken(): string | null {
+    return this.guestToken;
+  }
+
   async authenticateAsGuest(opts: {
     username: string;
-    guestUid?: string;
+    guestToken?: string;
     skinId?: SkinId;
     weaponId?: WeaponId;
   }): Promise<PlayerAccountProfile> {
-    const data = await this.apiFetch<{ token: string; profile: PlayerAccountProfile }>(
-      '/api/auth/session',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          guest: true,
-          guestUid: opts.guestUid,
-          username: opts.username,
-          skinId: opts.skinId,
-          weaponId: opts.weaponId,
-        }),
-      },
-    );
+    const tokenToSend = opts.guestToken ?? this.guestToken ?? undefined;
+    const data = await this.apiFetch<{
+      token: string;
+      guestToken?: string;
+      profile: PlayerAccountProfile;
+    }>('/api/auth/session', {
+      method: 'POST',
+      body: JSON.stringify({
+        guest: true,
+        guestToken: tokenToSend,
+        username: opts.username,
+        skinId: opts.skinId,
+        weaponId: opts.weaponId,
+      }),
+    });
     this.sessionToken = data.token;
+    if (data.guestToken) {
+      this.guestToken = data.guestToken;
+    }
     this.profile = data.profile;
     this.emit('profile', this.profile);
     this.connectWebSocket();
@@ -216,8 +228,7 @@ class OnlineClient {
     this.shouldStayConnected = true;
     this.setStatus(this.status === 'offline' ? 'connecting' : 'reconnecting');
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+    const ws = new WebSocket(getWsUrl());
     this.ws = ws;
 
     ws.onopen = () => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, RotateCw, Settings, ShoppingBag, User } from 'lucide-react';
+import { Grid, Play, RotateCw, Settings, ShoppingBag, User } from 'lucide-react';
 import { SKIN_BY_ID, TITLE_BG_IMAGE } from '../game/constants';
 import type { SaveData } from '../game/types';
 import { WEAPON_BY_ID } from '../game/v3data';
@@ -10,6 +10,7 @@ interface TitleScreenProps {
   save: SaveData;
   onPlay: () => void;
   onContinue: () => void;
+  onOpenModes: () => void;
   onOpenSettings: () => void;
   onOpenProfile: () => void;
   onOpenShop: () => void;
@@ -19,6 +20,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   save,
   onPlay,
   onContinue,
+  onOpenModes,
   onOpenSettings,
   onOpenProfile,
   onOpenShop,
@@ -102,19 +104,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
       </section>
 
-      {/* BOTTOM ACTION BAR: PLAY · CONTINUE · SETTINGS */}
+      {/* BOTTOM ACTION BAR: PLAY · CONTINUE · MODES · SETTINGS */}
       <nav
         aria-label="Main Menu Actions"
-        className="relative z-10 w-full max-w-md mx-auto pb-1 sm:pb-3 grid grid-cols-3 gap-2 sm:gap-3"
+        className="relative z-10 w-full max-w-lg mx-auto pb-1 sm:pb-3 grid grid-cols-4 gap-1.5 sm:gap-2.5 px-1"
       >
         <button
           type="button"
           data-testid="menu-play-btn"
           onClick={onPlay}
-          className={`${UI.btnPrimary} w-full px-2 sm:px-4`}
+          className={`${UI.btnPrimary} w-full px-1.5 sm:px-3 text-xs sm:text-sm`}
         >
           <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-          <span>{hi ? 'खेलें' : 'PLAY'}</span>
+          <span className="truncate">{hi ? 'खेलें' : 'PLAY'}</span>
         </button>
 
         <button
@@ -122,20 +124,30 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           data-start="true"
           data-testid="menu-continue-btn"
           onClick={onContinue}
-          className={`${UI.btnSecondary} w-full px-2 sm:px-4`}
+          className={`${UI.btnSecondary} w-full px-1.5 sm:px-3 text-xs sm:text-sm`}
         >
           <RotateCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-          <span>{hi ? 'जारी रखें' : 'CONTINUE'}</span>
+          <span className="truncate">{hi ? 'जारी रखें' : 'RESUME'}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="menu-modes-btn"
+          onClick={onOpenModes}
+          className={`${UI.btnSecondary} w-full px-1.5 sm:px-3 text-xs sm:text-sm`}
+        >
+          <Grid className="w-3.5 h-3.5 text-[#A78BFA] shrink-0" />
+          <span className="truncate">{hi ? 'मोड्स' : 'MODES'}</span>
         </button>
 
         <button
           type="button"
           data-testid="menu-settings-btn"
           onClick={onOpenSettings}
-          className={`${UI.btnSecondary} w-full px-2 sm:px-4`}
+          className={`${UI.btnSecondary} w-full px-1.5 sm:px-3 text-xs sm:text-sm`}
         >
           <Settings className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-          <span>{hi ? 'सेटिंग्स' : 'SETTINGS'}</span>
+          <span className="truncate">{hi ? 'सेटिंग्स' : 'SETTINGS'}</span>
         </button>
       </nav>
     </main>

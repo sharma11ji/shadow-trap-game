@@ -33,9 +33,13 @@ jobs:
       - name: Type-check application
         run: bun run lint
 
+      - name: Run test suite
+        run: bun run test
+
       - name: Build production bundle for GitHub Pages
         env:
           VITE_BASE_PATH: /shadow-trap-game/
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: bun run build
 
       - name: Setup GitHub Pages

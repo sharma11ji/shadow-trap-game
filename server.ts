@@ -71,6 +71,31 @@ function resolveServerPort(): number {
 const PORT = resolveServerPort();
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const GUEST_SIGNING_SECRET = process.env.GUEST_SIGNING_SECRET || crypto.randomBytes(32).toString('hex');
+
+const ALLOWED_ORIGINS = new Set<string>(['https://sharma11ji.github.io']);
+if (process.env.APP_URL) {
+  try {
+    ALLOWED_ORIGINS.add(new URL(process.env.APP_URL).origin);
+  } catch {
+    console.warn('Ignoring invalid APP_URL env value for CORS allowlist.');
+  }
+}
+
+function isAllowedOrigin(origin: string | undefined, requestHost?: string | string[]): boolean {
+  if (!origin) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (ALLOWED_ORIGINS.has(parsed.origin)) return true;
+  if (typeof requestHost === 'string' && requestHost.length > 0 && parsed.host === requestHost) {
+    return true;
+  }
+  return false;
+}
 
 // Load Firebase projectId from provisioned config if present (non-secret public identifier)
 let FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || '';
@@ -274,17 +299,42 @@ function verifySessionToken(token: string | undefined): SessionPayload | null {
   }
 }
 
+const GUEST_UID_RE = /^guest_[a-f0-9]{16}$/;
+
+function signGuestToken(guestUid: string): string {
+  const sig = crypto.createHmac('sha256', GUEST_SIGNING_SECRET).update(guestUid).digest('base64url');
+  return `${guestUid}.${sig}`;
+}
+
+function verifyGuestToken(token: unknown): string | null {
+  if (typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [guestUid, sig] = parts;
+  if (!GUEST_UID_RE.test(guestUid)) return null;
+  const expected = crypto.createHmac('sha256', GUEST_SIGNING_SECRET).update(guestUid).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  return guestUid;
+}
+
 // ---------------------------------------------------------------------------
 // Rate Limiters & Live Multiplayer Runtime State
 // ---------------------------------------------------------------------------
 const apiLimiter = new SlidingWindowLimiter(90, 60_000);
 const authLimiter = new SlidingWindowLimiter(25, 60_000);
 const chatLimiter = new SlidingWindowLimiter(5, 10_000);
+const chatIpLimiter = new SlidingWindowLimiter(10, 10_000);
+const friendRequestIpLimiter = new SlidingWindowLimiter(15, 60_000);
+const reportIpLimiter = new SlidingWindowLimiter(10, 60_000);
+const leaderboardIpLimiter = new SlidingWindowLimiter(20, 60_000);
 const submitLimiter = new SlidingWindowLimiter(15, 60_000);
 
 interface ClientSocket {
   ws: WebSocket;
   uid: string;
+  ip: string;
   roomCode: string | null;
   lastPingMs: number;
   lastStateAt: number;
@@ -829,8 +879,15 @@ interface AuthedRequest extends Request {
 }
 
 function getClientIp(req: Request): string {
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function getUpgradeClientIp(req: http.IncomingMessage): string {
   const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length > 0) return fwd.split(',')[0].trim();
+  if (typeof fwd === 'string' && fwd.length > 0) {
+    const parts = fwd.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -850,6 +907,29 @@ async function startServer(): Promise<void> {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '512kb' }));
+
+  // CORS allowlist for /api/* routes (no wildcard origin)
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    res.setHeader('Vary', 'Origin');
+    if (origin) {
+      if (!isAllowedOrigin(origin, req.headers.host)) {
+        if (req.method === 'OPTIONS') {
+          res.status(403).end();
+          return;
+        }
+      } else {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type');
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   // Basic rate-limiting middleware for all /api/* routes
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
@@ -880,10 +960,10 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const { firebaseIdToken, guest, guestUid, username, skinId, weaponId } = (req.body || {}) as {
+    const { firebaseIdToken, guest, guestToken, username, skinId, weaponId } = (req.body || {}) as {
       firebaseIdToken?: string;
       guest?: boolean;
-      guestUid?: string;
+      guestToken?: string;
       username?: string;
       skinId?: SkinId;
       weaponId?: WeaponId;
@@ -913,10 +993,10 @@ async function startServer(): Promise<void> {
     }
 
     if (guest) {
-      const safeGuestUid =
-        typeof guestUid === 'string' && /^guest_[a-zA-Z0-9_-]{8,32}$/.test(guestUid)
-          ? guestUid
-          : `guest_${crypto.randomBytes(8).toString('hex')}`;
+      // Never trust a raw client-supplied guestUid; reuse identity only if HMAC signature verifies.
+      const verifiedGuestUid = verifyGuestToken(guestToken);
+      const safeGuestUid = verifiedGuestUid ?? `guest_${crypto.randomBytes(8).toString('hex')}`;
+      const signedGuestToken = signGuestToken(safeGuestUid);
       const profile = getOrCreateProfile(safeGuestUid, {
         username: username || `Guest_${safeGuestUid.slice(-4).toUpperCase()}`,
         isGuest: true,
@@ -930,7 +1010,7 @@ async function startServer(): Promise<void> {
         emailVerified: false,
         exp: Date.now() + 24 * 3600 * 1000,
       });
-      res.json({ token, profile });
+      res.json({ token, guestToken: signedGuestToken, profile });
       return;
     }
 
@@ -1031,6 +1111,10 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/friends/request', requireAuth, (req: AuthedRequest, res: Response) => {
+    if (!friendRequestIpLimiter.allow(getClientIp(req))) {
+      res.status(429).json({ error: 'Too many friend requests. Please try again shortly.' });
+      return;
+    }
     const fromUid = req.session!.uid;
     const { targetUid, targetCode } = (req.body || {}) as { targetUid?: string; targetCode?: string };
     const sender = store.profiles[fromUid];
@@ -1303,8 +1387,9 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/leaderboards/submit', requireAuth, (req: AuthedRequest, res: Response) => {
+    const ip = getClientIp(req);
     const uid = req.session!.uid;
-    if (!submitLimiter.allow(`lb_${uid}`)) {
+    if (!leaderboardIpLimiter.allow(ip) || !submitLimiter.allow(`lb_${uid}`)) {
       res.status(429).json({ error: 'Leaderboard submission rate limit reached.' });
       return;
     }
@@ -1418,8 +1503,9 @@ async function startServer(): Promise<void> {
 
   // Safe Moderation Reports (Community Levels / Players / Chat)
   app.post('/api/reports', requireAuth, (req: AuthedRequest, res: Response) => {
+    const ip = getClientIp(req);
     const uid = req.session!.uid;
-    if (!submitLimiter.allow(`report_${uid}`)) {
+    if (!reportIpLimiter.allow(ip) || !submitLimiter.allow(`report_${uid}`)) {
       res.status(429).json({ error: 'Too many reports submitted. Please wait.' });
       return;
     }
@@ -1525,9 +1611,20 @@ async function startServer(): Promise<void> {
   // HTTP + WebSocket Server on Port 3000
   // -------------------------------------------------------------------------
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    verifyClient: (info, callback) => {
+      if (isAllowedOrigin(info.origin, info.req.headers.host)) {
+        callback(true);
+      } else {
+        callback(false, 403, 'Forbidden Origin');
+      }
+    },
+  });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const socketIp = getUpgradeClientIp(req);
     let client: ClientSocket | null = null;
 
     ws.on('message', (raw) => {
@@ -1590,6 +1687,7 @@ async function startServer(): Promise<void> {
         client = {
           ws,
           uid,
+          ip: socketIp,
           roomCode: rejoinedRoom?.code ?? null,
           lastPingMs: 0,
           lastStateAt: 0,
@@ -2148,7 +2246,7 @@ async function startServer(): Promise<void> {
 
       // 8. Online Chat & Emoji Reactions (Rate Limited + Profanity Moderated)
       if (type === 'chat:send') {
-        if (!chatLimiter.allow(`chat_${client.uid}`)) {
+        if (!chatIpLimiter.allow(`chat_ip_${client.ip}`) || !chatLimiter.allow(`chat_${client.uid}`)) {
           sendWs(ws, 'chat:error', { error: 'You are chatting too fast. Wait a few seconds.' });
           return;
         }
@@ -2173,7 +2271,7 @@ async function startServer(): Promise<void> {
       }
 
       if (type === 'chat:emote') {
-        if (!chatLimiter.allow(`emote_${client.uid}`)) return;
+        if (!chatIpLimiter.allow(`chat_ip_${client.ip}`) || !chatLimiter.allow(`emote_${client.uid}`)) return;
         const validEmotes: EmoteId[] = ['gg', 'sword', 'fire', 'shield', 'crown', 'sos'];
         const emote = payload.emote as EmoteId;
         if (!validEmotes.includes(emote)) return;

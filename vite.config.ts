@@ -29,7 +29,7 @@ export default defineConfig(({command}) => {
           name: 'SHADOW TRAP',
           short_name: 'SHADOW TRAP',
           description:
-            'Escape 5 mysterious worlds and 50 treacherous levels while outrunning your own deadly Shadow Copy in a dark fantasy 2D action platformer.',
+            'Escape 5 mysterious worlds and 50 treacherous levels while outrunning your own deadly Shadow Copy in a 2D atmospheric cartoon platformer.',
           theme_color: '#09090F',
           background_color: '#09090F',
           display: 'standalone',
@@ -127,6 +127,20 @@ export default defineConfig(({command}) => {
         },
       },
     ],
+    build: {
+      chunkSizeWarningLimit: 700,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+              { name: 'firebase-vendor', test: /node_modules[\\/](firebase|@firebase)[\\/]/, priority: 25 },
+              { name: 'ui-vendor', test: /node_modules[\\/](lucide-react|motion|framer-motion)[\\/]/, priority: 20 },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
