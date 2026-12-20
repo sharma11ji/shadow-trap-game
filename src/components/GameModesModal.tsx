@@ -10,7 +10,6 @@ import {
   Sparkles,
   Swords,
   Trophy,
-  X,
 } from 'lucide-react';
 import { WORLDS } from '../game/constants';
 import { ALL_LEVEL_META } from '../game/levels';
@@ -23,6 +22,8 @@ import type {
   WorldId,
 } from '../game/types';
 import { SECRET_BOSS_LEVEL, SECRET_MISSIONS, SHADOW_CHALLENGES } from '../game/v3data';
+import { CurrencyChips, ModalShell, type ModalTabItem } from './ModalShell';
+import { UI } from './uiTokens';
 
 type ModesTab = 'special_trials' | 'survival' | 'time_attack' | 'challenges' | 'secrets';
 
@@ -68,598 +69,474 @@ export const GameModesModal: React.FC<GameModesModalProps> = ({
     .sort((a, b) => a.bestTime - b.bestTime)
     .slice(0, 6);
 
-  const tabs: Array<{ id: ModesTab; label: string; labelHi: string; icon: React.ReactNode }> = [
+  const tabs: ModalTabItem[] = [
     {
       id: 'special_trials',
-      label: 'Special & Boss Trials',
-      labelHi: 'विशेष व बॉस परीक्षा',
+      label: hi ? 'ट्रायल्स' : 'Trials',
       icon: <Sparkles className="w-4 h-4" />,
+      testId: 'modes-tab-special_trials',
     },
-    { id: 'survival', label: 'Survival', labelHi: 'सर्वाइवल', icon: <Swords className="w-4 h-4" /> },
-    { id: 'time_attack', label: 'Time Attack', labelHi: 'टाइम अटैक', icon: <Clock className="w-4 h-4" /> },
+    {
+      id: 'survival',
+      label: hi ? 'सर्वाइवल' : 'Survival',
+      icon: <Swords className="w-4 h-4" />,
+      testId: 'modes-tab-survival',
+    },
+    {
+      id: 'time_attack',
+      label: hi ? 'टाइम' : 'Time Run',
+      icon: <Clock className="w-4 h-4" />,
+      testId: 'modes-tab-time_attack',
+    },
     {
       id: 'challenges',
-      label: 'Shadow Challenges',
-      labelHi: 'शैडो चैलेंज',
+      label: hi ? 'शैडो' : 'Shadow',
       icon: <ShieldAlert className="w-4 h-4" />,
+      testId: 'modes-tab-challenges',
     },
     {
       id: 'secrets',
-      label: 'Secrets & Final Boss',
-      labelHi: 'गुप्त मिशन व अंतिम बॉस',
+      label: hi ? 'गुप्त' : 'Secrets',
       icon: <Crown className="w-4 h-4" />,
+      testId: 'modes-tab-secrets',
     },
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-[#050A0F]/88"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Game Modes Hub"
+    <ModalShell
+      title={hi ? 'चुनौती मोड्स' : 'Trials & Modes'}
+      ariaLabel="Game Modes Hub"
+      maxWidthClass="max-w-[960px]"
+      closeLabel="Close game modes"
+      headerRight={<CurrencyChips coins={save.totalCoins} gems={save.totalGems} />}
+      tabs={tabs}
+      activeTabId={activeTab}
+      onSelectTab={(id) => setActiveTab(id as ModesTab)}
+      onClose={onClose}
     >
-      <div className="w-full max-w-5xl max-h-[92dvh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.84)] overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#1D313E]">
+      {/* SPECIAL & BOSS TRAP TRIALS */}
+      {activeTab === 'special_trials' && (
+        <div className="flex flex-col gap-2.5">
           <div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] tracking-wide">
-              {hi ? 'गेम मोड्स और गुप्त चुनौतियाँ' : 'Game Modes & Secret Trials'}
-            </h2>
-            <p className="text-xs text-[#94A9B8] mt-0.5">
-              {hi
-                ? 'सर्वाइवल वेव्स, घोस्ट टाइम अटैक, 10 शैडो चैलेंज और गुप्त अंतिम बॉस'
-                : 'Survival Waves, Ghost Time Attack, 10 Shadow Challenges & Level 51 Boss'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close game modes"
-            className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Tab Strip */}
-        <div className="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 bg-[#091219] border-b border-[#1A2D39] overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              data-testid={`modes-tab-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-[#F4B942] text-[#091117]'
-                  : 'bg-[#11202B] text-[#B0C4D1] hover:text-white hover:bg-[#182D3B]'
-              }`}
-            >
-              {tab.icon}
-              <span>{hi ? tab.labelHi : tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Tab Body */}
-        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1">
-          {/* SPECIAL & BOSS TRAP TRIALS */}
-          {activeTab === 'special_trials' && (
-            <div className="flex flex-col gap-5">
-              {/* 4 Boss-Style Trap Encounters */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#C4B5FD]">
-                    {hi ? 'बॉस-शैली ट्रैप मुकाबले (4)' : 'Boss-Style Trap Encounters (4)'}
-                  </h3>
-                  <span className="text-[11px] text-[#94A9B8]">
-                    {hi
-                      ? 'पैटर्न पढ़ें और 3 सील तोड़ें'
-                      : 'Read attack patterns & break 3 Arena Seals'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {bossEncounters.map((ch) => {
-                    const done = save.completedShadowChallenges.includes(ch.id);
-                    const tierLabel = ['I', 'II', 'III', 'IV'][ch.tier - 1] ?? 'I';
-                    return (
-                      <div
-                        key={ch.id}
-                        className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
-                          done
-                            ? 'bg-[#122624] border-[#2E6B56]'
-                            : 'bg-[#131224] border-[#322952]'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
-                              {hi ? ch.hindiTitle : ch.title}
-                            </h4>
-                            <span className="text-[11px] font-bold text-[#C4B5FD] tabular-nums">
-                              Tier {tierLabel} · Boss
-                            </span>
-                          </div>
-                          <p className="text-xs text-[#CBD5E1] mt-1 leading-relaxed">
-                            {ch.subtitle}
-                          </p>
-                          <div className="text-[11px] font-medium text-[#93C5FD] mt-2">
-                            {ch.mechanicsSummary}
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#231F3A]">
-                          <span className="text-xs font-bold text-[#FDE68A] tabular-nums">
-                            +{ch.rewardCoins}c · +{ch.rewardGems}g
-                          </span>
-                          <button
-                            type="button"
-                            data-testid={`start-special-${ch.id}`}
-                            onClick={() => onStartSpecialChallenge(ch)}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                              done
-                                ? 'bg-[#1C3B34] hover:bg-[#234C43] text-[#6EE7B7]'
-                                : 'bg-[#7C3AED] hover:bg-[#8B5CF6] text-white'
-                            }`}
-                          >
-                            {done && <Check className="w-3.5 h-3.5" />}
-                            <span>{done ? (hi ? 'फिर लड़ें' : 'Rematch') : hi ? 'चुनौती लें' : 'Challenge'}</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 5 Special Challenge Levels */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#7DD3FC]">
-                    {hi ? 'विशेष चुनौती स्तर (5)' : 'Special Challenge Levels (5)'}
-                  </h3>
-                  <span className="text-[11px] text-[#94A9B8]">
-                    {hi
-                      ? 'क्रमिक कठिनाई · निष्पक्ष पैटर्न'
-                      : 'Progressive Mechanics · Fair Precision'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {specialLevels.map((ch) => {
-                    const done = save.completedShadowChallenges.includes(ch.id);
-                    const tierLabel = ['I', 'II', 'III', 'IV'][ch.tier - 1] ?? 'I';
-                    return (
-                      <div
-                        key={ch.id}
-                        className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
-                          done
-                            ? 'bg-[#122624] border-[#2E6B56]'
-                            : 'bg-[#10202B] border-[#243B4A]'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-display text-sm font-bold text-[#F8FAFC]">
-                              {hi ? ch.hindiTitle : ch.title}
-                            </h4>
-                            <span className="text-[11px] font-bold text-[#7DD3FC] tabular-nums">
-                              Tier {tierLabel}
-                              {ch.survivalTargetSec ? ` · ${ch.survivalTargetSec}s` : ''}
-                            </span>
-                          </div>
-                          <p className="text-xs text-[#9FB4C2] mt-1 leading-relaxed">
-                            {ch.subtitle}
-                          </p>
-                          <div className="text-[11px] font-medium text-[#A5B4FC] mt-2">
-                            {ch.mechanicsSummary}
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#1D313F]">
-                          <span className="text-xs font-bold text-[#FDE68A] tabular-nums">
-                            +{ch.rewardCoins}c · +{ch.rewardGems}g
-                          </span>
-                          <button
-                            type="button"
-                            data-testid={`start-special-${ch.id}`}
-                            onClick={() => onStartSpecialChallenge(ch)}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                              done
-                                ? 'bg-[#1C3B34] hover:bg-[#234C43] text-[#6EE7B7]'
-                                : 'bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117]'
-                            }`}
-                          >
-                            {done && <Check className="w-3.5 h-3.5" />}
-                            <span>{done ? (hi ? 'फिर खेलें' : 'Replay') : hi ? 'खेलें' : 'Play'}</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="flex items-center justify-between mb-1.5 px-0.5">
+              <h3 className="text-[12px] font-bold uppercase tracking-wider text-[#A78BFA]">
+                {hi ? 'बॉस मुकाबले (4)' : 'Boss Encounters (4)'}
+              </h3>
+              <span className="text-[12px] text-[#94A3B8]">
+                {hi ? '3 सील तोड़ें' : 'Break 3 Seals'}
+              </span>
             </div>
-          )}
-
-          {/* SURVIVAL MODE */}
-          {activeTab === 'survival' && (
-            <div className="flex flex-col gap-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#11212D] border border-[#233B4B]">
-                  <div className="text-xs text-[#94A9B8]">{hi ? 'सर्वश्रेष्ठ वेव' : 'Best Wave'}</div>
-                  <div className="font-display text-xl font-extrabold text-[#F4B942] tabular-nums mt-0.5">
-                    {save.survivalBestWave}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-[#11212D] border border-[#233B4B]">
-                  <div className="text-xs text-[#94A9B8]">
-                    {hi ? 'सर्वाधिक दुश्मन पराजित' : 'Best Kills in One Run'}
-                  </div>
-                  <div className="font-display text-xl font-extrabold text-[#FDA4AF] tabular-nums mt-0.5">
-                    {save.survivalBestKills}
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-[#11212D] border border-[#233B4B]">
-                  <div className="text-xs text-[#94A9B8]">{hi ? 'पुरस्कार नियम' : 'Wave Rewards'}</div>
-                  <div className="text-xs font-semibold text-[#D6E2EA] mt-1.5 leading-relaxed">
-                    {hi
-                      ? 'हर वेव पर +18 सिक्के, XP और वेव 5 पर गुप्त "शून्य संहारक" अस्त्र अनलॉक!'
-                      : '+18 Coins & XP per wave. Reach Wave 5 to unlock the secret Void Reaper blade!'}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#9FB4C2] mb-2.5">
-                  {hi ? 'अखाड़ा दुनिया चुनें' : 'Select Survival Arena'}
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {WORLDS.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setSurvivalWorld(w.id)}
-                      className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
-                        survivalWorld === w.id
-                          ? 'bg-[#183142] border-[#F4B942] text-white'
-                          : 'bg-[#101F29] border-[#223947] text-[#B0C4D1] hover:bg-[#152A38]'
-                      }`}
-                    >
-                      <div className="text-sm font-bold">{w.name}</div>
-                      <div className="text-[11px] text-[#8DA4B4] mt-0.5">{w.hindiName}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#0E1C26] border border-[#223947] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="text-xs text-[#B8CAD6] leading-relaxed">
-                  {hi
-                    ? 'अंतहीन लहरों में छाया शिकारियों, तीरंदाजों, उड़ते दानवों, कवचधारियों और कुलीन योद्धाओं का सामना करें। हर 2 वेव के बाद जीवन और ऊर्जा बहाल होती है।'
-                    : 'Face escalating waves of Shadow Hunters, Dark Archers, Flying Demons, Armored Guardians & Elite Warriors. Refill hearts and energy between waves.'}
-                </div>
-                <button
-                  type="button"
-                  data-testid="start-survival-btn"
-                  onClick={() => onStartSurvival(survivalWorld)}
-                  className="px-6 py-3 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Flame className="w-4 h-4" />
-                  <span>{hi ? 'सर्वाइवल शुरू करें' : 'Start Survival'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TIME ATTACK MODE */}
-          {activeTab === 'time_attack' && (
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#10202B] border border-[#223947]">
-                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-[#D6E2EA]">
-                  <Ghost className="w-5 h-5 text-[#38BDF8]" />
-                  <span>
-                    {hi
-                      ? 'अपने सर्वश्रेष्ठ समय की घोस्ट रीप्ले परछाई के साथ दौड़ लगाएँ और गोल्ड/सिल्वर/ब्रॉन्ज़ मेडल जीतें।'
-                      : 'Race the par clock and your recorded Best-Time Ghost Replay for Gold, Silver, and Bronze medals.'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onToggleGhostReplay}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap ${
-                    save.ghostReplayEnabled
-                      ? 'bg-[#0284C7] text-white'
-                      : 'bg-[#192A36] text-[#94A9B8]'
-                  }`}
-                >
-                  {save.ghostReplayEnabled
-                    ? hi
-                      ? 'घोस्ट रीप्ले: चालू'
-                      : 'Ghost Replay: ON'
-                    : hi
-                      ? 'घोस्ट रीप्ले: बंद'
-                      : 'Ghost Replay: OFF'}
-                </button>
-              </div>
-
-              {/* World selector */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                {WORLDS.map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => setTaWorld(w.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer ${
-                      taWorld === w.id
-                        ? 'bg-[#38BDF8] text-[#08121B]'
-                        : 'bg-[#11202B] text-[#9FB4C2] hover:text-white'
-                    }`}
-                  >
-                    {w.name}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                {taLevels.map((lvl) => {
-                  const unlocked = lvl.number <= save.unlockedLevel;
-                  const best = save.timeAttackBests[lvl.number];
-                  const hasGhost = Boolean(save.ghostReplays[lvl.number]);
-                  return (
-                    <button
-                      key={lvl.number}
-                      type="button"
-                      disabled={!unlocked}
-                      onClick={() => onStartTimeAttack(lvl.number)}
-                      className={`p-3 rounded-lg border text-left transition-colors ${
-                        unlocked
-                          ? 'bg-[#10202B] border-[#243B4A] hover:border-[#38BDF8] cursor-pointer'
-                          : 'bg-[#0A131A] border-[#182732] opacity-50 cursor-not-allowed'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-display font-bold text-[#F8FAFC] tabular-nums">
-                          Lv.{lvl.number}
-                        </span>
-                        {hasGhost && <Ghost className="w-3.5 h-3.5 text-[#38BDF8]" />}
-                        {!unlocked && <Lock className="w-3.5 h-3.5 text-[#64748B]" />}
-                      </div>
-                      <div className="text-[11px] text-[#CBD5E1] truncate mt-1">{lvl.title}</div>
-                      <div className="text-[11px] font-bold tabular-nums mt-1 text-[#7DD3FC]">
-                        {best !== undefined ? `${best.toFixed(1)}s` : hi ? 'खेलें' : 'Race'}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Local Best-Time Leaderboard */}
-              <div className="p-4 rounded-xl bg-[#0D1A24] border border-[#1E3342]">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#FDE68A] mb-2.5">
-                  <Trophy className="w-4 h-4 text-[#F4B942]" />
-                  <span>{hi ? 'लोकल टाइम अटैक लीडरबोर्ड' : 'Local Best-Time Leaderboard'}</span>
-                </div>
-                {leaderboardEntries.length === 0 ? (
-                  <p className="text-xs text-[#8DA4B4]">
-                    {hi
-                      ? 'अभी तक कोई टाइम अटैक रिकॉर्ड नहीं। अपना पहला रिकॉर्ड बनाएँ!'
-                      : 'No Time Attack records yet. Finish a Time Attack run to record your best time and Ghost!'}
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {leaderboardEntries.map((entry, idx) => (
-                      <div
-                        key={entry.levelNumber}
-                        className="px-3 py-2 rounded-lg bg-[#122330] border border-[#223B4B] flex items-center justify-between text-xs tabular-nums"
-                      >
-                        <span className="text-[#E2EDF4] font-semibold truncate">
-                          #{idx + 1} · Lv.{entry.levelNumber} {entry.meta?.title ?? ''}
-                        </span>
-                        <span className="font-bold text-[#38BDF8] ml-2">
-                          {entry.bestTime.toFixed(2)}s
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 10 SHADOW CHALLENGES */}
-          {activeTab === 'challenges' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {SHADOW_CHALLENGES.map((ch) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {bossEncounters.map((ch) => {
                 const done = save.completedShadowChallenges.includes(ch.id);
+                const tierLabel = ['I', 'II', 'III', 'IV'][ch.tier - 1] ?? 'I';
                 return (
                   <div
                     key={ch.id}
-                    className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
+                    className={`p-2 rounded-[10px] border flex flex-col justify-between gap-1.5 ${
                       done
-                        ? 'bg-[#122624] border-[#2E6B56]'
-                        : 'bg-[#10202B] border-[#243B4A]'
+                        ? 'bg-[#1D1C31]/90 border-[#38BDF8]/40'
+                        : 'bg-[#181A29]/90 border-white/[0.08]'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-sm sm:text-base font-bold text-[#F8FAFC]">
+                        <h4 className="font-display text-[13px] font-bold text-[#F8FAFC] truncate">
                           {hi ? ch.hindiTitle : ch.title}
-                        </h3>
-                        <span className="text-[11px] font-bold text-[#93C5FD] tabular-nums">
-                          Lv.{ch.levelNumber} · {ch.timeLimitSec}s
+                        </h4>
+                        <span className="text-[12px] font-semibold text-[#A78BFA] tabular-nums shrink-0">
+                          Tier {tierLabel}
                         </span>
                       </div>
-                      <p className="text-xs text-[#9FB4C2] mt-1 leading-relaxed">
-                        {hi ? ch.hindiDescription : ch.description}
-                      </p>
+                      <p className="text-[12px] text-[#94A3B8] truncate mt-0.5">{ch.subtitle}</p>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1D313F]">
-                      <span className="text-xs font-bold text-[#FDE68A] tabular-nums">
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06]">
+                      <span className="text-[12px] font-semibold text-[#38BDF8] tabular-nums">
                         +{ch.rewardCoins}c · +{ch.rewardGems}g
                       </span>
                       <button
                         type="button"
-                        onClick={() => onStartShadowChallenge(ch)}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                          done
-                            ? 'bg-[#1C3B34] hover:bg-[#234C43] text-[#6EE7B7]'
-                            : 'bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117]'
-                        }`}
+                        data-testid={`start-special-${ch.id}`}
+                        onClick={() => onStartSpecialChallenge(ch)}
+                        className={done ? UI.btnSecondarySm : UI.btnPrimaryXs}
                       >
-                        {done && <Check className="w-3.5 h-3.5" />}
-                        <span>{done ? (hi ? 'फिर खेलें' : 'Replay') : hi ? 'चुनौती लें' : 'Attempt'}</span>
+                        {done && <Check className="w-3.5 h-3.5 text-[#38BDF8]" />}
+                        <span>{done ? (hi ? 'फिर लड़ें' : 'Rematch') : hi ? 'चुनौती' : 'Challenge'}</span>
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
-          )}
+          </div>
 
-          {/* SECRET MISSIONS & LEVEL 51 FINAL BOSS */}
-          {activeTab === 'secrets' && (
-            <div className="flex flex-col gap-5">
-              {/* Secret Final Boss Card */}
-              <div
-                className={`p-5 rounded-xl border ${
-                  secretBossReady
-                    ? 'bg-[#1D122B] border-[#C084FC]'
-                    : 'bg-[#121220] border-[#2E2542]'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#E879F9]">
-                      <Crown className="w-4 h-4" />
-                      <span>
-                        {hi
-                          ? `लेवल ${SECRET_BOSS_LEVEL} · गुप्त अंतिम बॉस`
-                          : `LEVEL ${SECRET_BOSS_LEVEL} · SECRET FINAL BOSS`}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-lg sm:text-xl font-bold text-[#FEF3C7] mt-0.5">
-                      {hi ? 'प्राचीन शिल्पी (The Ancient Architect)' : 'The Ancient Architect'}
-                    </h3>
-                    <p className="text-xs text-[#CBD5E1] mt-1 max-w-xl leading-relaxed">
-                      {hi
-                        ? 'तीन रणनीतिक चरणों, रून स्विच और क्रिटिकल विंडो के साथ शैडो ट्रैप के असली स्वामी को हराएँ और सच्चा वैकल्पिक अंत व "उषा भंजक" तलवार अनलॉक करें।'
-                        : 'Master 3 strategic phases, activate Rune Switches to expose critical windows, defeat the true creator of the Shadow Trap, and unlock the True Alternate Ending & Dawnbreaker blade.'}
-                    </p>
-                    {!secretBossReady && (
-                      <div className="mt-2 text-[11px] font-semibold text-[#C4B5FD] tabular-nums">
-                        {hi
-                          ? `अनलॉक शर्त (कोई एक): 5 बॉस (${save.bossesDefeated.length}/5) · 5 स्मृतियाँ (${save.discoveredMemories.length}/5) · 3 गुप्त कक्ष (${save.discoveredTreasureRooms.length}/3)`
-                          : `Unlock (any 1): 5 World Bosses (${save.bossesDefeated.length}/5) · 5 Memories (${save.discoveredMemories.length}/5) · 3 Treasure Rooms (${save.discoveredTreasureRooms.length}/3)`}
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={!secretBossReady}
-                    onClick={onStartSecretBoss}
-                    className={`px-5 py-3 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
-                      secretBossReady
-                        ? 'bg-[#E879F9] hover:bg-[#F0ABFC] text-[#14071E] cursor-pointer'
-                        : 'bg-[#1C1829] text-[#64748B] cursor-not-allowed'
+          <div>
+            <div className="flex items-center justify-between mb-1.5 px-0.5">
+              <h3 className="text-[12px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                {hi ? 'विशेष स्तर (5)' : 'Special Trials (5)'}
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {specialLevels.map((ch) => {
+                const done = save.completedShadowChallenges.includes(ch.id);
+                const tierLabel = ['I', 'II', 'III', 'IV'][ch.tier - 1] ?? 'I';
+                return (
+                  <div
+                    key={ch.id}
+                    className={`p-2 rounded-[10px] border flex flex-col justify-between gap-1.5 ${
+                      done
+                        ? 'bg-[#1D1C31]/90 border-[#38BDF8]/40'
+                        : 'bg-[#181A29]/90 border-white/[0.08]'
                     }`}
                   >
-                    {secretBossReady ? (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>
-                          {save.secretBossDefeated
-                            ? hi
-                              ? 'फिर से चुनौती दें'
-                              : 'Rematch Architect'
-                            : hi
-                              ? 'प्राचीन शिल्पी से लड़ें'
-                              : 'Challenge the Architect'}
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <h4 className="font-display text-[13px] font-bold text-[#F8FAFC] truncate">
+                          {hi ? ch.hindiTitle : ch.title}
+                        </h4>
+                        <span className="text-[12px] font-semibold text-[#38BDF8] tabular-nums shrink-0">
+                          {tierLabel}
                         </span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        <span>{hi ? 'अनलॉक आवश्यक' : 'Sealed Sanctum'}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* 10 Secret Missions */}
-              <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9FB4C2] mb-3">
-                  {hi
-                    ? `10 गुप्त मिशन (${save.completedSecretMissions.length}/${SECRET_MISSIONS.length})`
-                    : `10 Secret Missions (${save.completedSecretMissions.length}/${SECRET_MISSIONS.length})`}
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {SECRET_MISSIONS.map((m) => {
-                    const progress = Math.min(m.target, getSecretMissionProgress(save, m.id));
-                    const completed = save.completedSecretMissions.includes(m.id);
-                    const claimed = save.claimedSecretMissions.includes(m.id);
-                    return (
-                      <div
-                        key={m.id}
-                        className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
-                          claimed
-                            ? 'bg-[#102421] border-[#265445]'
-                            : completed
-                              ? 'bg-[#1A261E] border-[#F4B942]'
-                              : 'bg-[#101F29] border-[#223947]'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-display text-sm font-bold text-[#F8FAFC]">
-                              {hi ? m.hindiTitle : m.title}
-                            </span>
-                            <span className="text-xs font-bold tabular-nums text-[#7DD3FC]">
-                              {progress}/{m.target}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#9FB4C2] mt-1">
-                            {hi ? m.hindiDescription : m.description}
-                          </p>
-                          <div className="h-1.5 bg-[#091219] rounded-full overflow-hidden mt-2">
-                            <div
-                              className="h-full rounded-full bg-[#38BDF8]"
-                              style={{ width: `${Math.min(100, (progress / m.target) * 100)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-[#FDE68A] tabular-nums">
-                            +{m.rewardCoins}c · +{m.rewardGems}g
-                          </span>
-                          {claimed ? (
-                            <span className="text-[11px] font-bold text-[#6EE7B7] flex items-center gap-1">
-                              <Check className="w-3.5 h-3.5" />
-                              {hi ? 'प्राप्त' : 'Claimed'}
-                            </span>
-                          ) : completed ? (
-                            <button
-                              type="button"
-                              onClick={() => onClaimSecretMission(m.id)}
-                              className="px-3 py-1 rounded-md bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117] text-xs font-bold cursor-pointer"
-                            >
-                              {hi ? 'पुरस्कार लें' : 'Claim'}
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-[#64748B]">
-                              {hi ? 'प्रगति में' : 'In Progress'}
-                            </span>
-                          )}
-                        </div>
                       </div>
-                    );
-                  })}
-                </div>
+                      <p className="text-[12px] text-[#94A3B8] truncate mt-0.5">{ch.subtitle}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06]">
+                      <span className="text-[12px] font-semibold text-[#CBD5E1] tabular-nums">
+                        +{ch.rewardCoins}c · +{ch.rewardGems}g
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`start-special-${ch.id}`}
+                        onClick={() => onStartSpecialChallenge(ch)}
+                        className={done ? UI.btnSecondarySm : UI.btnPrimaryXs}
+                      >
+                        {done && <Check className="w-3.5 h-3.5 text-[#38BDF8]" />}
+                        <span>{done ? (hi ? 'दोबारा' : 'Replay') : hi ? 'खेलें' : 'Play'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SURVIVAL MODE */}
+      {activeTab === 'survival' && (
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
+            <div className={`${UI.card} p-2 text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'सर्वश्रेष्ठ वेव' : 'Best Wave'}</div>
+              <div className="font-display text-[18px] font-bold text-[#A78BFA] tabular-nums">
+                {save.survivalBestWave}
+              </div>
+            </div>
+            <div className={`${UI.card} p-2 text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'पराजित' : 'Best Kills'}</div>
+              <div className="font-display text-[18px] font-bold text-[#38BDF8] tabular-nums">
+                {save.survivalBestKills}
+              </div>
+            </div>
+            <div className={`${UI.card} p-2 flex flex-col justify-center text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'वेव 5' : 'Wave 5'}</div>
+              <div className="text-[12px] font-semibold text-[#F8FAFC] truncate">
+                {hi ? 'शून्य संहारक' : 'Void Reaper'}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5">
+            {WORLDS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => setSurvivalWorld(w.id)}
+                className={`p-2 rounded-[8px] border text-left transition-colors cursor-pointer active:scale-[0.97] ${
+                  survivalWorld === w.id
+                    ? 'bg-[#1D1C31] border-[#7C3AED] text-white'
+                    : 'bg-[#181A29]/90 border-white/[0.08] text-[#CBD5E1] hover:border-white/20'
+                }`}
+              >
+                <div className="text-[12px] font-semibold truncate">{w.name}</div>
+              </button>
+            ))}
+          </div>
+
+          <div className={`${UI.card} p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5`}>
+            <p className="text-[13px] text-[#CBD5E1] leading-snug">
+              {hi
+                ? 'अंतहीन लहरों में छाया योद्धाओं से लड़ें। हर 2 वेव के बाद जीवन बहाल होता है।'
+                : '+18 Coins & XP per wave. Refill hearts and energy between waves.'}
+            </p>
+            <button
+              type="button"
+              data-testid="start-survival-btn"
+              onClick={() => onStartSurvival(survivalWorld)}
+              className={`${UI.btnPrimary} h-9 shrink-0`}
+            >
+              <Flame className="w-4 h-4" />
+              <span>{hi ? 'शुरू करें' : 'Start Survival'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TIME ATTACK MODE */}
+      {activeTab === 'time_attack' && (
+        <div className="flex flex-col gap-2">
+          <div className={`${UI.card} p-2 flex items-center justify-between gap-2`}>
+            <div className="flex items-center gap-2 min-w-0 text-[12px] text-[#CBD5E1]">
+              <Ghost className="w-4 h-4 text-[#38BDF8] shrink-0" />
+              <span className="truncate">
+                {hi ? 'अपने घोस्ट रीप्ले के साथ दौड़ें' : 'Race your recorded Best-Time Ghost Replay'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleGhostReplay}
+              className={save.ghostReplayEnabled ? UI.btnAccentBlueXs : UI.btnSecondarySm}
+            >
+              {save.ghostReplayEnabled
+                ? hi
+                  ? 'घोस्ट: चालू'
+                  : 'Ghost: ON'
+                : hi
+                  ? 'घोस्ट: बंद'
+                  : 'Ghost: OFF'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5">
+            {WORLDS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => setTaWorld(w.id)}
+                className={`h-8 px-1.5 rounded-[8px] text-[12px] font-semibold truncate cursor-pointer border active:scale-[0.97] ${
+                  taWorld === w.id
+                    ? 'bg-[#7C3AED] border-[#A78BFA]/60 text-white'
+                    : 'bg-[#181A29] border-white/[0.08] text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                {w.name}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5">
+            {taLevels.map((lvl) => {
+              const unlocked = lvl.number <= save.unlockedLevel;
+              const best = save.timeAttackBests[lvl.number];
+              const hasGhost = Boolean(save.ghostReplays[lvl.number]);
+              return (
+                <button
+                  key={lvl.number}
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => onStartTimeAttack(lvl.number)}
+                  className={`p-1.5 rounded-[8px] border text-left transition-colors active:scale-[0.97] ${
+                    unlocked
+                      ? 'bg-[#181A29]/90 border-white/[0.08] hover:border-[#38BDF8]/60 cursor-pointer'
+                      : 'bg-[#11121C] border-white/[0.04] opacity-50 cursor-not-allowed'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-[13px] font-bold text-[#F8FAFC] tabular-nums">
+                      Lv.{lvl.number}
+                    </span>
+                    {hasGhost && <Ghost className="w-3.5 h-3.5 text-[#38BDF8]" />}
+                    {!unlocked && <Lock className="w-3.5 h-3.5 text-[#64748B]" />}
+                  </div>
+                  <div className="text-[12px] font-semibold tabular-nums text-[#38BDF8] mt-0.5 truncate">
+                    {best !== undefined ? `${best.toFixed(1)}s` : hi ? 'खेलें' : 'Race'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {leaderboardEntries.length > 0 && (
+            <div className={`${UI.card} p-2`}>
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#A78BFA] mb-1.5">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>{hi ? 'लोकल रिकॉर्ड' : 'Local Bests'}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {leaderboardEntries.map((entry, idx) => (
+                  <div
+                    key={entry.levelNumber}
+                    className="px-2 py-1 rounded-[6px] bg-[#12131F] border border-white/[0.06] flex items-center justify-between text-[12px] tabular-nums"
+                  >
+                    <span className="text-[#E2E8F0] truncate">
+                      #{idx + 1} Lv.{entry.levelNumber}
+                    </span>
+                    <span className="font-semibold text-[#38BDF8]">{entry.bestTime.toFixed(2)}s</span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* 10 SHADOW CHALLENGES */}
+      {activeTab === 'challenges' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {SHADOW_CHALLENGES.map((ch) => {
+            const done = save.completedShadowChallenges.includes(ch.id);
+            return (
+              <div
+                key={ch.id}
+                className={`p-2 rounded-[10px] border flex flex-col justify-between gap-1.5 ${
+                  done
+                    ? 'bg-[#1D1C31]/90 border-[#38BDF8]/40'
+                    : 'bg-[#181A29]/90 border-white/[0.08]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-[13px] font-bold text-[#F8FAFC] truncate">
+                      {hi ? ch.hindiTitle : ch.title}
+                    </h3>
+                    <span className="text-[12px] font-semibold text-[#38BDF8] tabular-nums shrink-0">
+                      Lv.{ch.levelNumber} · {ch.timeLimitSec}s
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-[#94A3B8] truncate mt-0.5">
+                    {hi ? ch.hindiDescription : ch.description}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06]">
+                  <span className="text-[12px] font-semibold text-[#CBD5E1] tabular-nums">
+                    +{ch.rewardCoins}c · +{ch.rewardGems}g
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onStartShadowChallenge(ch)}
+                    className={done ? UI.btnSecondarySm : UI.btnPrimaryXs}
+                  >
+                    {done && <Check className="w-3.5 h-3.5 text-[#38BDF8]" />}
+                    <span>{done ? (hi ? 'दोबारा' : 'Replay') : hi ? 'चुनौती' : 'Attempt'}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* SECRET MISSIONS & LEVEL 51 FINAL BOSS */}
+      {activeTab === 'secrets' && (
+        <div className="flex flex-col gap-2">
+          <div
+            className={`p-2.5 rounded-[10px] border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+              secretBossReady
+                ? 'bg-[#1D1C31] border-[#7C3AED]'
+                : 'bg-[#181A29]/90 border-white/[0.08]'
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#A78BFA]">
+                <Crown className="w-3.5 h-3.5 shrink-0" />
+                <span>{hi ? `लेवल ${SECRET_BOSS_LEVEL} · गुप्त बॉस` : `Lv.${SECRET_BOSS_LEVEL} · Secret Boss`}</span>
+              </div>
+              <h3 className="font-display text-[14px] font-bold text-[#F8FAFC] truncate">
+                {hi ? 'प्राचीन शिल्पी' : 'The Ancient Architect'}
+              </h3>
+              {!secretBossReady && (
+                <div className="text-[12px] text-[#94A3B8] tabular-nums truncate">
+                  {hi
+                    ? `बॉस ${save.bossesDefeated.length}/5 · स्मृति ${save.discoveredMemories.length}/5 · कक्ष ${save.discoveredTreasureRooms.length}/3`
+                    : `Bosses ${save.bossesDefeated.length}/5 · Memories ${save.discoveredMemories.length}/5 · Rooms ${save.discoveredTreasureRooms.length}/3`}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={!secretBossReady}
+              onClick={onStartSecretBoss}
+              className={secretBossReady ? UI.btnPrimarySm : UI.btnDisabledSm}
+            >
+              {secretBossReady ? <Sparkles className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+              <span>
+                {secretBossReady
+                  ? save.secretBossDefeated
+                    ? hi
+                      ? 'फिर लड़ें'
+                      : 'Rematch'
+                    : hi
+                      ? 'चुनौती'
+                      : 'Challenge'
+                  : hi
+                    ? 'लॉक'
+                    : 'Locked'}
+              </span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {SECRET_MISSIONS.map((m) => {
+              const progress = Math.min(m.target, getSecretMissionProgress(save, m.id));
+              const completed = save.completedSecretMissions.includes(m.id);
+              const claimed = save.claimedSecretMissions.includes(m.id);
+              return (
+                <div
+                  key={m.id}
+                  className={`p-2 rounded-[10px] border flex flex-col justify-between gap-1.5 ${
+                    claimed
+                      ? 'bg-[#1D1C31]/80 border-[#38BDF8]/35'
+                      : completed
+                        ? 'bg-[#1D1C31] border-[#7C3AED]'
+                        : 'bg-[#181A29]/90 border-white/[0.08]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-[13px] font-bold text-[#F8FAFC] truncate">
+                        {hi ? m.hindiTitle : m.title}
+                      </span>
+                      <span className="text-[12px] font-semibold tabular-nums text-[#38BDF8] shrink-0">
+                        {progress}/{m.target}
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-[#0D0E18] rounded-full overflow-hidden mt-1.5">
+                      <div
+                        className="h-full rounded-full bg-[#7C3AED]"
+                        style={{ width: `${Math.min(100, (progress / m.target) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#CBD5E1] tabular-nums">
+                      +{m.rewardCoins}c · +{m.rewardGems}g
+                    </span>
+                    {claimed ? (
+                      <span className="text-[12px] font-semibold text-[#38BDF8] flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" />
+                        {hi ? 'प्राप्त' : 'Claimed'}
+                      </span>
+                    ) : completed ? (
+                      <button
+                        type="button"
+                        onClick={() => onClaimSecretMission(m.id)}
+                        className={UI.btnPrimaryXs}
+                      >
+                        {hi ? 'लें' : 'Claim'}
+                      </button>
+                    ) : (
+                      <span className="text-[12px] text-[#64748B]">
+                        {hi ? 'प्रगति में' : 'Active'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
 };

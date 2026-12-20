@@ -10,7 +10,6 @@ import {
   Trash2,
   Undo2,
   UploadCloud,
-  X,
 } from 'lucide-react';
 import { WORLDS } from '../game/constants';
 import {
@@ -34,6 +33,8 @@ import type {
 import type { EnemyKind, Language, LevelDef, WeatherKind, WorldId } from '../game/types';
 import { publishCommunityLevelToFirestore } from '../services/cloudService';
 import { onlineClient } from '../services/onlineClient';
+import { ModalShell, type ModalTabItem } from './ModalShell';
+import { UI } from './uiTokens';
 
 type EditorTool =
   | 'platform'
@@ -62,19 +63,19 @@ interface LevelEditorModalProps {
 }
 
 const TOOLS: Array<{ id: EditorTool; label: string; color: string }> = [
-  { id: 'platform', label: 'Platform', color: '#475569' },
+  { id: 'platform', label: 'Block', color: '#475569' },
   { id: 'moving', label: 'Moving', color: '#38BDF8' },
   { id: 'crumble', label: 'Crumble', color: '#A78BFA' },
   { id: 'spikes', label: 'Spikes', color: '#FB7185' },
-  { id: 'sawblade', label: 'Sawblade', color: '#F97316' },
+  { id: 'sawblade', label: 'Saw', color: '#F97316' },
   { id: 'enemy', label: 'Enemy', color: '#EF4444' },
-  { id: 'jumppad', label: 'Jump Pad', color: '#2DD4BF' },
-  { id: 'coin', label: 'Coin', color: '#FACC15' },
+  { id: 'jumppad', label: 'Pad', color: '#38BDF8' },
+  { id: 'coin', label: 'Coin', color: '#A78BFA' },
   { id: 'gem', label: 'Gem', color: '#60A5FA' },
-  { id: 'key', label: 'Key', color: '#F59E0B' },
-  { id: 'breakable', label: 'Crate', color: '#D97706' },
+  { id: 'key', label: 'Key', color: '#C4B5FD' },
+  { id: 'breakable', label: 'Crate', color: '#94A3B8' },
   { id: 'spawn', label: 'Spawn', color: '#34D399' },
-  { id: 'exit', label: 'Exit Gate', color: '#F4B942' },
+  { id: 'exit', label: 'Exit', color: '#7C3AED' },
   { id: 'erase', label: 'Erase', color: '#94A3B8' },
 ];
 
@@ -121,7 +122,6 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
     setDraftMeta((m) => ({ ...m, playTested: false, updatedAt: new Date().toISOString() }));
   };
 
-  // Render interactive editor canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -141,7 +141,6 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
     ctx.scale(scale, scale);
     ctx.translate(-scrollX, 0);
 
-    // Grid lines
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= data.width; x += EDITOR_GRID) {
@@ -157,7 +156,6 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       ctx.stroke();
     }
 
-    // Platforms
     for (const p of data.platforms) {
       ctx.fillStyle =
         p.kind === 'moving' ? '#0284C7' : p.kind === 'crumble' ? '#7C3AED' : world.tileFill;
@@ -179,21 +177,16 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       }
     }
 
-    // Jump Pads
     for (const jp of data.jumpPads) {
-      ctx.fillStyle = '#2DD4BF';
+      ctx.fillStyle = '#38BDF8';
       ctx.fillRect(jp.x, jp.y, 48, 14);
     }
-
-    // Breakables
     for (const b of data.breakables) {
       ctx.fillStyle = '#B45309';
       ctx.fillRect(b.x, b.y, 36, 40);
       ctx.strokeStyle = '#FCD34D';
       ctx.strokeRect(b.x, b.y, 36, 40);
     }
-
-    // Traps
     for (const t of data.traps) {
       if (t.kind === 'sawblade') {
         ctx.fillStyle = '#F97316';
@@ -211,8 +204,6 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
         ctx.fill();
       }
     }
-
-    // Collectibles
     for (const c of data.coins) {
       ctx.fillStyle = '#FACC15';
       ctx.beginPath();
@@ -236,8 +227,6 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       ctx.arc(k.x + 8, k.y + 12, 8, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // Enemies
     for (const e of data.enemies) {
       ctx.fillStyle = '#EF4444';
       ctx.fillRect(e.x, e.y, 32, 38);
@@ -246,17 +235,15 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       ctx.fillText(e.kind.slice(0, 5), e.x, e.y - 4);
     }
 
-    // Player Spawn Point
     ctx.fillStyle = '#34D399';
     ctx.fillRect(data.spawnX, data.spawnY, 28, 44);
     ctx.fillStyle = '#064E3B';
     ctx.font = '700 10px sans-serif';
     ctx.fillText('SPAWN', data.spawnX - 2, data.spawnY - 6);
 
-    // Exit Gate
-    ctx.fillStyle = '#F4B942';
+    ctx.fillStyle = '#7C3AED';
     ctx.fillRect(data.exitX, data.exitY, 58, 82);
-    ctx.fillStyle = '#091117';
+    ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 11px sans-serif';
     ctx.fillText('EXIT', data.exitX + 14, data.exitY + 46);
 
@@ -293,54 +280,25 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       return;
     }
 
-    if (tool === 'spawn') {
-      commitData({ ...data, spawnX: gx, spawnY: gy });
-    } else if (tool === 'exit') {
-      commitData({ ...data, exitX: gx, exitY: Math.max(0, gy - 36) });
-    } else if (tool === 'platform') {
-      commitData({
-        ...data,
-        platforms: [...data.platforms, { id: uid, x: gx, y: gy, w: EDITOR_GRID * 3, h: EDITOR_GRID, kind: 'solid' }],
-      });
-    } else if (tool === 'moving') {
-      commitData({
-        ...data,
-        platforms: [
-          ...data.platforms,
-          { id: uid, x: gx, y: gy, w: EDITOR_GRID * 3, h: 24, kind: 'moving', moveDx: 144, moveDy: 0, moveSpeed: 1.5 },
-        ],
-      });
-    } else if (tool === 'crumble') {
-      commitData({
-        ...data,
-        platforms: [...data.platforms, { id: uid, x: gx, y: gy, w: EDITOR_GRID * 2, h: 24, kind: 'crumble' }],
-      });
-    } else if (tool === 'spikes') {
-      commitData({
-        ...data,
-        traps: [...data.traps, { id: uid, kind: 'spikes', x: gx, y: gy + 28, w: EDITOR_GRID * 2, h: 20 }],
-      });
-    } else if (tool === 'sawblade') {
-      commitData({
-        ...data,
-        traps: [...data.traps, { id: uid, kind: 'sawblade', x: gx, y: gy, w: 38, h: 38, moveDx: 140 }],
-      });
-    } else if (tool === 'enemy') {
-      commitData({
-        ...data,
-        enemies: [...data.enemies, { id: uid, kind: enemyKind, x: gx, y: gy + 6, patrolRange: 140 }],
-      });
-    } else if (tool === 'jumppad') {
-      commitData({ ...data, jumpPads: [...data.jumpPads, { id: uid, x: gx, y: gy + 34 }] });
-    } else if (tool === 'coin') {
-      commitData({ ...data, coins: [...data.coins, { id: uid, x: gx + 12, y: gy + 12 }] });
-    } else if (tool === 'gem') {
-      commitData({ ...data, gems: [...data.gems, { id: uid, x: gx + 12, y: gy + 12 }] });
-    } else if (tool === 'key') {
-      commitData({ ...data, keys: [...data.keys, { id: uid, x: gx + 10, y: gy + 12 }] });
-    } else if (tool === 'breakable') {
-      commitData({ ...data, breakables: [...data.breakables, { id: uid, x: gx + 6, y: gy + 8 }] });
-    }
+    if (tool === 'spawn') commitData({ ...data, spawnX: gx, spawnY: gy });
+    else if (tool === 'exit') commitData({ ...data, exitX: gx, exitY: Math.max(0, gy - 36) });
+    else if (tool === 'platform')
+      commitData({ ...data, platforms: [...data.platforms, { id: uid, x: gx, y: gy, w: EDITOR_GRID * 3, h: EDITOR_GRID, kind: 'solid' }] });
+    else if (tool === 'moving')
+      commitData({ ...data, platforms: [...data.platforms, { id: uid, x: gx, y: gy, w: EDITOR_GRID * 3, h: 24, kind: 'moving', moveDx: 144, moveDy: 0, moveSpeed: 1.5 }] });
+    else if (tool === 'crumble')
+      commitData({ ...data, platforms: [...data.platforms, { id: uid, x: gx, y: gy, w: EDITOR_GRID * 2, h: 24, kind: 'crumble' }] });
+    else if (tool === 'spikes')
+      commitData({ ...data, traps: [...data.traps, { id: uid, kind: 'spikes', x: gx, y: gy + 28, w: EDITOR_GRID * 2, h: 20 }] });
+    else if (tool === 'sawblade')
+      commitData({ ...data, traps: [...data.traps, { id: uid, kind: 'sawblade', x: gx, y: gy, w: 38, h: 38, moveDx: 140 }] });
+    else if (tool === 'enemy')
+      commitData({ ...data, enemies: [...data.enemies, { id: uid, kind: enemyKind, x: gx, y: gy + 6, patrolRange: 140 }] });
+    else if (tool === 'jumppad') commitData({ ...data, jumpPads: [...data.jumpPads, { id: uid, x: gx, y: gy + 34 }] });
+    else if (tool === 'coin') commitData({ ...data, coins: [...data.coins, { id: uid, x: gx + 12, y: gy + 12 }] });
+    else if (tool === 'gem') commitData({ ...data, gems: [...data.gems, { id: uid, x: gx + 12, y: gy + 12 }] });
+    else if (tool === 'key') commitData({ ...data, keys: [...data.keys, { id: uid, x: gx + 10, y: gy + 12 }] });
+    else if (tool === 'breakable') commitData({ ...data, breakables: [...data.breakables, { id: uid, x: gx + 6, y: gy + 8 }] });
   };
 
   const buildCurrentDraft = (): CustomLevelDraft => ({
@@ -354,7 +312,7 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
     const next = [draft, ...savedLevels.filter((l) => l.id !== draft.id)];
     setSavedLevels(next);
     saveLocalCustomLevels(next);
-    setStatusMsg(hi ? 'कस्टम लेवल लोकली सेव हो गया!' : 'Custom level saved locally!');
+    setStatusMsg(hi ? 'लेवल सेव हुआ!' : 'Saved locally!');
   };
 
   const handleLoadDraft = (draft: CustomLevelDraft) => {
@@ -377,10 +335,7 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
     saveLocalCustomLevels(next);
   };
 
-  const handleNewBlank = () => {
-    const fresh = createBlankCustomLevel();
-    handleLoadDraft(fresh);
-  };
+  const handleNewBlank = () => handleLoadDraft(createBlankCustomLevel());
 
   const handlePlaytest = () => {
     if (!validation.valid) {
@@ -388,18 +343,16 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       return;
     }
     const draft: CustomLevelDraft = { ...buildCurrentDraft(), playTested: true };
-    // Auto-save with playTested flag so returning from playtest allows publishing
     const next = [draft, ...savedLevels.filter((l) => l.id !== draft.id)];
     setSavedLevels(next);
     saveLocalCustomLevels(next);
     setDraftMeta((m) => ({ ...m, playTested: true }));
-    const compiled = compileCustomLevelToLevelDef(draft);
-    onPlaytestLevel(draft, compiled);
+    onPlaytestLevel(draft, compileCustomLevelToLevelDef(draft));
   };
 
   const handlePublish = async () => {
     if (!isOnline || !account) {
-      setStatusMsg('Connect online (Guest or Google Account) to publish to Community Levels.');
+      setStatusMsg('Connect online to publish.');
       return;
     }
     if (!validation.valid) {
@@ -407,7 +360,7 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
       return;
     }
     if (!draftMeta.playTested) {
-      setStatusMsg('Click "Test Level" first to verify your level before publishing.');
+      setStatusMsg('Test level before publishing.');
       return;
     }
     setPublishing(true);
@@ -421,15 +374,14 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
         playTested: true,
         editorData: data,
       });
-      // Mirror to Cloud Firestore when signed into a verified Firebase account
       if (!account.isGuest && account.emailVerified) {
         try {
           await publishCommunityLevelToFirestore(published);
         } catch {
-          // Server already published & validated; Firestore mirror is best-effort
+          // best-effort mirror
         }
       }
-      setStatusMsg(`Published "${published.title}" to Community Levels!`);
+      setStatusMsg(`Published "${published.title}"!`);
       onPublished?.();
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Publish failed.');
@@ -438,284 +390,202 @@ export const LevelEditorModal: React.FC<LevelEditorModalProps> = ({
     }
   };
 
+  const toolTabs: ModalTabItem[] = TOOLS.map((t) => ({
+    id: t.id,
+    label: t.label,
+    icon:
+      t.id === 'erase' ? (
+        <Eraser className="w-3.5 h-3.5" />
+      ) : (
+        <span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ backgroundColor: t.color }} />
+      ),
+  }));
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#050B10]/92 flex items-center justify-center p-2 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Custom Level Creator"
+    <ModalShell
+      title={hi ? 'लेवल क्रिएटर' : 'Level Editor'}
+      ariaLabel="Custom Level Creator"
+      maxWidthClass="max-w-[980px]"
+      zIndexClass="z-50"
+      closeLabel="Close Level Editor"
+      headerRight={
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setHistory((h) => undoState(h))}
+            disabled={history.past.length === 0}
+            aria-label="Undo"
+            className={`${UI.btnIcon} disabled:opacity-35`}
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setHistory((h) => redoState(h))}
+            disabled={history.future.length === 0}
+            aria-label="Redo"
+            className={`${UI.btnIcon} disabled:opacity-35`}
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveLocal}
+            aria-label="Save Local"
+            className={UI.btnSecondarySm}
+          >
+            <Save className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <span className="hidden sm:inline">Save</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePlaytest}
+            disabled={!validation.valid}
+            className={`${UI.btnAccentBlueXs} disabled:opacity-40`}
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Test</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={publishing || !validation.valid || !draftMeta.playTested || !isOnline}
+            className={`${UI.btnPrimaryXs} disabled:opacity-40`}
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{publishing ? '...' : 'Publish'}</span>
+          </button>
+        </div>
+      }
+      tabs={toolTabs}
+      activeTabId={tool}
+      onSelectTab={(id) => setTool(id as EditorTool)}
+      contentClassName="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 p-2 overflow-y-auto"
+      onClose={onClose}
     >
-      <div className="w-full max-w-6xl max-h-[95vh] bg-[#0B161F] border border-[#294354] rounded-xl flex flex-col overflow-hidden shadow-2xl">
-        {/* Top Bar */}
-        <div className="px-4 py-3 border-b border-[#1E3342] flex flex-wrap items-center justify-between gap-2 bg-[#081118]">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="font-display text-base sm:text-lg font-bold text-[#F4B942]">
-              {hi ? 'कस्टम लेवल क्रिएटर' : 'Custom Level Creator'}
-            </h2>
-            <input
-              type="text"
-              aria-label="Level Title"
-              value={draftMeta.title}
-              onChange={(e) => setDraftMeta((m) => ({ ...m, title: e.target.value.slice(0, 48) }))}
-              placeholder="Level Title"
-              className="px-2.5 py-1 rounded bg-[#10212D] border border-[#2B4657] text-xs sm:text-sm text-[#EEF3F6] w-44 sm:w-56"
-            />
-            <select
-              aria-label="World Theme"
-              value={data.worldId}
-              onChange={(e) => commitData({ ...data, worldId: e.target.value as WorldId })}
-              className="px-2 py-1 rounded bg-[#10212D] border border-[#2B4657] text-xs text-[#D6E3EB]"
-            >
-              {WORLDS.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Difficulty"
-              value={draftMeta.difficulty}
-              onChange={(e) => setDraftMeta((m) => ({ ...m, difficulty: e.target.value as LevelDifficulty }))}
-              className="px-2 py-1 rounded bg-[#10212D] border border-[#2B4657] text-xs text-[#D6E3EB]"
-            >
-              <option value="easy">Easy</option>
-              <option value="normal">Normal</option>
-              <option value="hard">Hard</option>
-              <option value="extreme">Extreme</option>
-            </select>
-            <select
-              aria-label="Weather"
-              value={data.weather}
-              onChange={(e) => commitData({ ...data, weather: e.target.value as WeatherKind })}
-              className="px-2 py-1 rounded bg-[#10212D] border border-[#2B4657] text-xs text-[#D6E3EB]"
-            >
-              <option value="clear">Clear</option>
-              <option value="rain">Rain</option>
-              <option value="thunderstorm">Storm</option>
-              <option value="fog">Fog</option>
-              <option value="ash">Ash</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setHistory((h) => undoState(h))}
-              disabled={history.past.length === 0}
-              aria-label="Undo"
-              className="p-1.5 rounded bg-[#132430] hover:bg-[#1C3446] disabled:opacity-35 text-[#D6E3EB] cursor-pointer"
-            >
-              <Undo2 className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setHistory((h) => redoState(h))}
-              disabled={history.future.length === 0}
-              aria-label="Redo"
-              className="p-1.5 rounded bg-[#132430] hover:bg-[#1C3446] disabled:opacity-35 text-[#D6E3EB] cursor-pointer"
-            >
-              <Redo2 className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSavedList((v) => !v)}
-              className="px-2.5 py-1.5 rounded bg-[#132430] hover:bg-[#1C3446] text-xs font-semibold text-[#D6E3EB] flex items-center gap-1 cursor-pointer"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>My Levels ({savedLevels.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleNewBlank}
-              className="px-2.5 py-1.5 rounded bg-[#132430] hover:bg-[#1C3446] text-xs font-semibold text-[#D6E3EB] flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Level Editor"
-              className="p-1.5 rounded bg-[#132430] hover:bg-[#233B4C] text-[#9FB4C2] hover:text-white cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Tool Palette */}
-        <div className="px-4 py-2 border-b border-[#1E3342] bg-[#0A141D] flex flex-wrap items-center gap-1.5">
-          {TOOLS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTool(t.id)}
-              className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                tool === t.id
-                  ? 'bg-[#1D3547] border-[#F4B942] text-white'
-                  : 'bg-[#10202C] border-[#223949] text-[#A8BCC9] hover:text-white'
-              }`}
-            >
-              {t.id === 'erase' ? (
-                <Eraser className="w-3 h-3" />
-              ) : (
-                <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: t.color }} />
-              )}
-              <span>{t.label}</span>
-            </button>
+      {/* Inline Compact Meta Row */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          type="text"
+          aria-label="Level Title"
+          value={draftMeta.title}
+          onChange={(e) => setDraftMeta((m) => ({ ...m, title: e.target.value.slice(0, 48) }))}
+          placeholder="Level Title"
+          className="h-8 px-2 rounded-[8px] bg-[#0D0E18] border border-white/[0.1] text-[12px] text-[#F8FAFC] w-32 sm:w-40"
+        />
+        <select
+          aria-label="World Theme"
+          value={data.worldId}
+          onChange={(e) => commitData({ ...data, worldId: e.target.value as WorldId })}
+          className="h-8 px-1.5 rounded-[8px] bg-[#0D0E18] border border-white/[0.1] text-[12px] text-[#CBD5E1]"
+        >
+          {WORLDS.map((w) => (
+            <option key={w.id} value={w.id}>{w.name}</option>
           ))}
-          {tool === 'enemy' && (
-            <select
-              aria-label="Enemy Class"
-              value={enemyKind}
-              onChange={(e) => setEnemyKind(e.target.value as EnemyKind)}
-              className="ml-2 px-2 py-1 rounded bg-[#1D1623] border border-[#EF4444]/60 text-xs text-[#FCA5A5]"
-            >
-              {ENEMY_CHOICES.map((ek) => (
-                <option key={ek} value={ek}>
-                  {ek}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        {/* Main Workspace */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-          <div className="flex-1 flex flex-col p-3 gap-2 min-w-0 overflow-hidden">
-            <div className="relative flex-1 min-h-[240px] bg-[#060E14] border border-[#233B4C] rounded-lg overflow-hidden">
-              <canvas
-                ref={canvasRef}
-                data-testid="level-editor-canvas"
-                width={960}
-                height={420}
-                onClick={handleCanvasInteract}
-                className="w-full h-full object-contain cursor-crosshair select-none"
-              />
-            </div>
-
-            {/* Horizontal Camera Scroll Slider */}
-            <div className="flex items-center gap-3 text-xs text-[#9FB4C2]">
-              <span>Scroll Stage ({Math.round(scrollX)}px / {data.width}px)</span>
-              <input
-                type="range"
-                aria-label="Scroll Stage"
-                min={0}
-                max={Math.max(0, data.width - 960)}
-                step={48}
-                value={scrollX}
-                onChange={(e) => setScrollX(Number(e.target.value))}
-                className="flex-1 accent-[#F4B942]"
-              />
-            </div>
-
-            {/* Description + Validation Status */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <input
-                type="text"
-                aria-label="Level Description"
-                value={draftMeta.description}
-                onChange={(e) =>
-                  setDraftMeta((m) => ({ ...m, description: e.target.value.slice(0, 220) }))
-                }
-                placeholder="Short description for community players..."
-                className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded bg-[#10212D] border border-[#2B4657] text-[#D6E3EB]"
-              />
-              <div className="flex items-center gap-2">
-                {validation.valid ? (
-                  <span className="text-[#34D399] font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {draftMeta.playTested ? 'Validated & Playtested' : 'Structure Valid (Playtest to Publish)'}
-                  </span>
-                ) : (
-                  <span className="text-[#FCA5A5] font-semibold">{validation.errors[0]}</span>
-                )}
-              </div>
-            </div>
-            {statusMsg && (
-              <div className="text-xs px-3 py-1.5 rounded bg-[#112432] border border-[#2C4B60] text-[#FDE68A]">
-                {statusMsg}
-              </div>
-            )}
-          </div>
-
-          {/* Saved Custom Levels Drawer */}
-          {showSavedList && (
-            <div className="w-full lg:w-72 border-t lg:border-t-0 lg:border-l border-[#1E3342] bg-[#081118] p-3 overflow-y-auto">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#9FB4C2] mb-2">
-                Saved Local Custom Levels
-              </h3>
-              {savedLevels.length === 0 ? (
-                <p className="text-xs text-[#7D93A2]">No saved levels yet. Click Save to store your creation.</p>
-              ) : (
-                <div className="space-y-2">
-                  {savedLevels.map((lvl) => (
-                    <div
-                      key={lvl.id}
-                      className="p-2.5 rounded-lg bg-[#0F1E29] border border-[#223949] flex items-center justify-between gap-2"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleLoadDraft(lvl)}
-                        className="text-left flex-1 min-w-0 cursor-pointer"
-                      >
-                        <div className="text-xs font-bold text-[#EEF3F6] truncate">{lvl.title}</div>
-                        <div className="text-[11px] text-[#8FA5B5]">
-                          {lvl.editorData.worldId} · {lvl.difficulty} {lvl.playTested ? '· Tested' : ''}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteLocal(lvl.id)}
-                        aria-label={`Delete ${lvl.title}`}
-                        className="p-1 text-[#9FB4C2] hover:text-[#FB7185] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="px-4 py-3 border-t border-[#1E3342] bg-[#081118] flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-[#8DA4B4]">
-            Click grid to place · Undo ({history.past.length}) / Redo ({history.future.length}) · Platforms:{' '}
-            {data.platforms.length} · Traps: {data.traps.length} · Enemies: {data.enemies.length}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSaveLocal}
-              className="px-3.5 py-2 rounded-lg bg-[#142735] hover:bg-[#1E384B] border border-[#2E4C60] text-xs font-bold text-[#EEF3F6] flex items-center gap-1.5 cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5 text-[#93C5FD]" />
-              <span>Save Local</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePlaytest}
-              disabled={!validation.valid}
-              className="px-4 py-2 rounded-lg bg-[#2DD4BF] hover:bg-[#5EEAD4] disabled:opacity-40 text-[#071318] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>Test Level</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePublish}
-              disabled={publishing || !validation.valid || !draftMeta.playTested || !isOnline}
-              className="px-4 py-2 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] disabled:opacity-40 text-[#091117] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <UploadCloud className="w-3.5 h-3.5" />
-              <span>{publishing ? 'Publishing...' : 'Publish to Community'}</span>
-            </button>
-          </div>
-        </div>
+        </select>
+        <select
+          aria-label="Difficulty"
+          value={draftMeta.difficulty}
+          onChange={(e) => setDraftMeta((m) => ({ ...m, difficulty: e.target.value as LevelDifficulty }))}
+          className="h-8 px-1.5 rounded-[8px] bg-[#0D0E18] border border-white/[0.1] text-[12px] text-[#CBD5E1]"
+        >
+          <option value="easy">Easy</option>
+          <option value="normal">Normal</option>
+          <option value="hard">Hard</option>
+          <option value="extreme">Extreme</option>
+        </select>
+        <select
+          aria-label="Weather"
+          value={data.weather}
+          onChange={(e) => commitData({ ...data, weather: e.target.value as WeatherKind })}
+          className="h-8 px-1.5 rounded-[8px] bg-[#0D0E18] border border-white/[0.1] text-[12px] text-[#CBD5E1]"
+        >
+          <option value="clear">Clear</option>
+          <option value="rain">Rain</option>
+          <option value="thunderstorm">Storm</option>
+          <option value="fog">Fog</option>
+          <option value="ash">Ash</option>
+        </select>
+        {tool === 'enemy' && (
+          <select
+            aria-label="Enemy Class"
+            value={enemyKind}
+            onChange={(e) => setEnemyKind(e.target.value as EnemyKind)}
+            className="h-8 px-1.5 rounded-[8px] bg-[#1D1C31] border border-[#7C3AED] text-[12px] text-[#DDD6FE]"
+          >
+            {ENEMY_CHOICES.map((ek) => (
+              <option key={ek} value={ek}>{ek}</option>
+            ))}
+          </select>
+        )}
+        <button type="button" onClick={() => setShowSavedList((v) => !v)} className={`${UI.btnSecondarySm} ml-auto`}>
+          <FolderOpen className="w-3.5 h-3.5 text-[#A78BFA]" />
+          <span>{savedLevels.length}</span>
+        </button>
+        <button type="button" onClick={handleNewBlank} aria-label="New Level" className={UI.btnIcon}>
+          <Plus className="w-3.5 h-3.5" />
+        </button>
       </div>
-    </div>
+
+      {/* Editor Canvas */}
+      <div className="relative flex-1 min-h-[165px] bg-[#090A12] border border-white/[0.08] rounded-[10px] overflow-hidden">
+        <canvas
+          ref={canvasRef}
+          data-testid="level-editor-canvas"
+          width={960}
+          height={420}
+          onClick={handleCanvasInteract}
+          className="w-full h-full object-contain cursor-crosshair select-none"
+        />
+      </div>
+
+      {/* Scroll & Status Row */}
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+        <input
+          type="range"
+          aria-label="Scroll Stage"
+          min={0}
+          max={Math.max(0, data.width - 960)}
+          step={48}
+          value={scrollX}
+          onChange={(e) => setScrollX(Number(e.target.value))}
+          className="flex-1 min-w-[120px] st-slider cursor-pointer"
+        />
+        <span className="text-[#94A3B8] tabular-nums shrink-0">{Math.round(scrollX)}/{data.width}px</span>
+        {validation.valid ? (
+          <span className="text-[#38BDF8] font-semibold inline-flex items-center gap-1 shrink-0">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {draftMeta.playTested ? 'Ready' : 'Valid'}
+          </span>
+        ) : (
+          <span className="text-[#FDA4AF] font-semibold truncate max-w-[200px]">{validation.errors[0]}</span>
+        )}
+      </div>
+
+      {statusMsg && (
+        <div className="px-2 py-1 rounded-[6px] bg-[#1D1C31] border border-[#7C3AED]/45 text-[12px] text-[#E2E8F0]">
+          {statusMsg}
+        </div>
+      )}
+
+      {showSavedList && (
+        <div className={`${UI.card} p-2 flex flex-col gap-1 max-h-28 overflow-y-auto`}>
+          {savedLevels.length === 0 ? (
+            <div className="text-[12px] text-[#64748B]">No saved levels yet.</div>
+          ) : (
+            savedLevels.map((lvl) => (
+              <div key={lvl.id} className="flex items-center justify-between gap-2 p-1 rounded-[6px] bg-[#0E0F1A]">
+                <button type="button" onClick={() => handleLoadDraft(lvl)} className="text-left min-w-0 flex-1 cursor-pointer">
+                  <span className="text-[12px] font-semibold text-[#F8FAFC] truncate block">{lvl.title}</span>
+                </button>
+                <button type="button" onClick={() => handleDeleteLocal(lvl.id)} aria-label={`Delete ${lvl.title}`} className="text-[#94A3B8] hover:text-[#FDA4AF] cursor-pointer">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </ModalShell>
   );
 };

@@ -4,6 +4,7 @@ import { SKIN_BY_ID, TITLE_BG_IMAGE } from '../game/constants';
 import type { Language, SaveData } from '../game/types';
 import { WEAPON_BY_ID } from '../game/v3data';
 import { AnimatedHeroShowcase, MinimalTitleLogoSvg } from './GameIcons';
+import { GoogleIcon } from './ModalShell';
 import { UI } from './uiTokens';
 
 interface LoginScreenProps {
@@ -135,21 +136,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             disabled={busy || !isOnline}
             data-testid="login-google-btn"
             onClick={() => void onSignInWithGoogle()}
-            className={`${UI.btnPrimary} w-full disabled:opacity-55 disabled:cursor-not-allowed`}
+            className={`${UI.btnGoogle} w-full h-10 disabled:opacity-55 disabled:cursor-not-allowed`}
           >
             {busy ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#7C3AED]" />
                 <span>{hi ? 'साइन इन हो रहा है...' : 'Signing in...'}</span>
               </>
             ) : (
               <>
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.48-1.73 4.35-5.27 4.35-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.11 14.69 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.5s4.01 9.3 8.97 9.3c5.18 0 8.61-3.64 8.61-8.77 0-.59-.06-1.04-.15-1.48z"
-                  />
-                </svg>
+                <GoogleIcon className="w-4 h-4 shrink-0" />
                 <span>{hi ? 'Google से जारी रखें' : 'Continue with Google'}</span>
               </>
             )}

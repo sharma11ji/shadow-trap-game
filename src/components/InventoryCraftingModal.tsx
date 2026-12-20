@@ -3,14 +3,11 @@ import {
   Backpack,
   BookOpen,
   CheckCircle2,
-  Coins,
   Footprints,
-  Gem,
   Hammer,
   Shield,
   Sparkles,
   Swords,
-  X,
 } from 'lucide-react';
 import { soundEngine } from '../game/audio';
 import { OPEN_WORLD_QUESTS } from '../game/openWorldData';
@@ -35,6 +32,8 @@ import {
 import type { ArmorId, InventoryCategory, MountId, QuestCategory } from '../game/openWorldTypes';
 import type { SaveData, WeaponId } from '../game/types';
 import { WEAPON_BY_ID } from '../game/v3data';
+import { CurrencyChips, ModalShell, type ModalTabItem } from './ModalShell';
+import { UI } from './uiTokens';
 
 interface InventoryCraftingModalProps {
   save: SaveData;
@@ -49,17 +48,17 @@ const INV_CATEGORIES: Array<{ id: 'all' | InventoryCategory; label: string }> = 
   { id: 'armor', label: 'Armor' },
   { id: 'potions', label: 'Potions' },
   { id: 'materials', label: 'Materials' },
-  { id: 'rare_gems', label: 'Rare Gems' },
+  { id: 'rare_gems', label: 'Gems' },
   { id: 'keys', label: 'Keys' },
-  { id: 'collectibles', label: 'Collectibles' },
+  { id: 'collectibles', label: 'Relics' },
 ];
 
 const QUEST_CAT_LABELS: Record<QuestCategory, string> = {
-  main_story: 'Main Story',
-  side: 'Side Quest',
-  exploration: 'Exploration',
-  treasure_hunt: 'Treasure Hunt',
-  boss_mission: 'Boss Mission',
+  main_story: 'Main',
+  side: 'Side',
+  exploration: 'Explore',
+  treasure_hunt: 'Hunt',
+  boss_mission: 'Boss',
   daily_challenge: 'Daily',
 };
 
@@ -104,7 +103,6 @@ export const InventoryCraftingModal: React.FC<InventoryCraftingModalProps> = ({
     const res = craftRecipe(save, recipeId);
     if (res.success) {
       soundEngine.playEvents([{ type: 'craft_anvil' }]);
-      // Advance any 'craft_item' quests
       let nextSave = res.nextSave;
       if (nextSave.openWorld) {
         const qRes = advanceQuestObjectives(nextSave.openWorld, OPEN_WORLD_QUESTS, 'craft_item', recipeId, 1);
@@ -164,471 +162,368 @@ export const InventoryCraftingModal: React.FC<InventoryCraftingModalProps> = ({
       (catFilter === 'all' || item.category === catFilter),
   );
 
+  const tabs: ModalTabItem[] = [
+    { id: 'inventory', label: isHi ? 'बैग' : 'Bag', icon: <Backpack className="w-4 h-4" />, testId: 'ow-tab-inventory' },
+    { id: 'crafting', label: isHi ? 'फोर्ज' : 'Forge', icon: <Hammer className="w-4 h-4" />, testId: 'ow-tab-crafting' },
+    { id: 'mounts', label: isHi ? 'माउंट्स' : 'Mounts', icon: <Footprints className="w-4 h-4" />, testId: 'ow-tab-mounts' },
+    { id: 'quests', label: isHi ? 'मिशन' : 'Quests', icon: <BookOpen className="w-4 h-4" />, testId: 'ow-tab-quests' },
+  ];
+
   return (
-    <div
-      data-testid="inventory-crafting-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06060B]/85 p-3 sm:p-6"
+    <ModalShell
+      title={isHi ? 'बैग व फोर्ज' : 'Inventory & Forge'}
+      testId="inventory-crafting-modal"
+      maxWidthClass="max-w-[960px]"
+      zIndexClass="z-50"
+      closeLabel="Close Inventory and Forge"
+      headerRight={
+        <CurrencyChips
+          coins={save.totalCoins}
+          gems={save.totalGems}
+          extra={
+            <span className={`${UI.chip} text-[#38BDF8] hidden sm:inline-flex`}>
+              Lv.{save.playerLevel}
+            </span>
+          }
+        />
+      }
+      tabs={tabs}
+      activeTabId={tab}
+      onSelectTab={(id) => {
+        setTab(id as typeof tab);
+        setStatusMsg(null);
+      }}
+      onClose={onClose}
     >
-      <div className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl bg-[#12131F] border border-white/10 shadow-[0_24px_64px_rgba(0,0,0,0.7)] flex flex-col">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 bg-[#12131F] border-b border-white/[0.07]">
-          <div className="flex items-center gap-3">
-            <h2 className="font-display text-lg font-bold text-[#F8FAFC] tracking-wide">
-              {isHi ? 'बैग और फोर्ज' : 'Inventory & Forge'}
-            </h2>
-            <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
-              <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#181A29] text-[#F59E0B] border border-white/10">
-                <Coins className="w-3.5 h-3.5" /> {save.totalCoins}
-              </span>
-              <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#181A29] text-[#A78BFA] border border-white/10">
-                <Gem className="w-3.5 h-3.5" /> {save.totalGems}
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-[#181A29] text-[#38BDF8] border border-white/10">
-                Lv.{save.playerLevel}
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Close Inventory and Forge"
-            onClick={onClose}
-            className="w-10 h-10 rounded-xl bg-[#181A29] hover:bg-[#22253A] border border-white/10 text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 px-5 py-2.5 bg-[#0D0E18] border-b border-white/[0.06] overflow-x-auto">
-          {[
-            { id: 'inventory', label: isHi ? 'इन्वेंट्री' : 'Gear & Bag', icon: Backpack },
-            { id: 'crafting', label: isHi ? 'फोर्ज' : 'Forge', icon: Hammer },
-            { id: 'mounts', label: isHi ? 'माउंट्स' : 'Mounts', icon: Footprints },
-            { id: 'quests', label: isHi ? 'मिशन' : 'Quests', icon: BookOpen },
-          ].map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                data-testid={`ow-tab-${t.id}`}
-                onClick={() => {
-                  setTab(t.id as typeof tab);
-                  setStatusMsg(null);
-                }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
-                  tab === t.id
-                    ? 'bg-[#7C3AED]/20 border-[#7C3AED]/60 text-white'
-                    : 'bg-[#181A29] border-white/[0.07] text-[#94A3B8] hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
+      <div className="flex flex-col gap-2">
         {statusMsg && (
-          <div className="mx-5 mt-3 px-3.5 py-2 rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/40 text-xs font-semibold text-[#E2E8F0]">
+          <div className="px-2.5 py-1.5 rounded-[8px] bg-[#1D1C31] border border-[#7C3AED]/45 text-[12px] font-semibold text-[#E2E8F0]">
             {statusMsg}
           </div>
         )}
 
-        {/* Content Body */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-5">
-          {/* TAB 1: INVENTORY & ARMOR */}
-          {tab === 'inventory' && (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                {INV_CATEGORIES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setCatFilter(c.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                      catFilter === c.id
-                        ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#F8FAFC]'
-                        : 'bg-[#181A29] border-white/[0.07] text-[#94A3B8] hover:text-white'
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-
-              {(catFilter === 'all' || catFilter === 'weapons') && (
-                <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-2.5 flex items-center gap-1.5">
-                    <Swords className="w-4 h-4 text-[#A78BFA]" /> Weapons ({save.ownedWeapons.length})
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {save.ownedWeapons.map((wId) => {
-                      const def = WEAPON_BY_ID[wId];
-                      const active = save.equippedWeapon === wId;
-                      return (
-                        <div
-                          key={wId}
-                          className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 ${
-                            active ? 'bg-[#1D1B30] border-[#7C3AED]/60' : 'bg-[#181A29] border-white/[0.08]'
-                          }`}
-                        >
-                          <div>
-                            <div className="text-xs font-bold text-[#F8FAFC]">{def.name}</div>
-                            <div className="text-[11px] text-[#94A3B8] tabular-nums">
-                              Lv.{save.weaponLevels[wId] ?? 1} · DMG {def.baseDamage}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleEquipWeapon(wId)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                              active ? 'bg-[#7C3AED] text-white' : 'bg-[#22253A] hover:bg-[#2C304A] text-[#E2E8F0]'
-                            }`}
-                          >
-                            {active ? 'Equipped' : 'Equip'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {(catFilter === 'all' || catFilter === 'armor') && (
-                <div>
-                  <h3 className="text-xs font-black uppercase text-sky-300 mb-2 flex items-center gap-1.5">
-                    <Shield className="w-4 h-4" /> Armor Sets ({ow.ownedArmors.length}/{ARMORS.length})
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {ow.ownedArmors.map((aId) => {
-                      const def = ARMOR_BY_ID[aId];
-                      const lvl = ow.armorLevels[aId] ?? 1;
-                      const st = getArmorStats(aId, lvl);
-                      const active = ow.equippedArmor === aId;
-                      return (
-                        <div
-                          key={aId}
-                          className={`p-3 rounded-xl border space-y-2 ${
-                            active ? 'bg-sky-950/40 border-sky-400' : 'bg-slate-900 border-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <div className="text-xs font-black text-white">
-                                {def.name} <span className="text-sky-300">Lv.{lvl}</span>
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                DEF {st.defense}% • +{st.bonusHp} HP • +{st.bonusMana} MP
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleEquipArmor(aId)}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                                  active ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                                }`}
-                              >
-                                {active ? 'Equipped' : 'Equip'}
-                              </button>
-                              {lvl < def.maxUpgradeLevel && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpgradeArmor(aId)}
-                                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-[11px] cursor-pointer"
-                                >
-                                  Upgrade ({55 + lvl * 45}c)
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Items, Potions, Materials, Gems, Keys, Collectibles */}
-              {catFilter !== 'weapons' && catFilter !== 'armor' && (
-                <div>
-                  <h3 className="text-xs font-black uppercase text-emerald-300 mb-2">
-                    Bag Items ({bagItems.length})
-                  </h3>
-                  {bagItems.length === 0 ? (
-                    <div className="text-xs text-slate-500 bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-                      No items in this category yet. Explore chests, defeat monsters, or craft at the Forge!
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {bagItems.map((item) => (
-                        <div
-                          key={item.id}
-                          className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-start justify-between gap-2"
-                        >
-                          <div>
-                            <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                              {item.name}
-                            </div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">{item.description}</div>
-                          </div>
-                          <span className="text-xs font-black text-amber-300 bg-slate-950 px-2 py-0.5 rounded">
-                            ×{ow.inventory[item.id]}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-
-          {/* TAB 2: CRAFTING FORGE */}
-          {tab === 'crafting' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {CRAFTING_RECIPES.map((recipe) => {
-                const check = canCraftRecipe(save, recipe.id);
-                return (
-                  <div
-                    key={recipe.id}
-                    className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2.5"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-black text-white">{recipe.name}</span>
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-300">
-                          {recipe.outputCategory}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400 mt-0.5">{recipe.description}</p>
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {Object.entries(recipe.requiredMaterials).map(([matId, need]) => {
-                          const have = ow.inventory[matId] ?? 0;
-                          return (
-                            <span
-                              key={matId}
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
-                                have >= need
-                                  ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
-                                  : 'bg-rose-950/50 border-rose-500/30 text-rose-200'
-                              }`}
-                            >
-                              {ITEM_BY_ID[matId]?.name ?? matId}: {have}/{need}
-                            </span>
-                          );
-                        })}
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/30 text-amber-200">
-                          {recipe.requiredCoins} Coins{recipe.requiredGems ? ` + ${recipe.requiredGems} Gems` : ''}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid={`craft-btn-${recipe.id}`}
-                      disabled={!check.canCraft}
-                      onClick={() => handleCraft(recipe.id)}
-                      className={`w-full py-2 rounded-lg text-xs font-black ${
-                        check.canCraft
-                          ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
-                          : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                      }`}
-                    >
-                      {check.canCraft ? `Forge ${recipe.outputQty > 1 ? `(×${recipe.outputQty})` : ''}` : check.reason}
-                    </button>
-                  </div>
-                );
-              })}
+        {/* INVENTORY */}
+        {tab === 'inventory' && (
+          <>
+            <div className="flex flex-wrap gap-1">
+              {INV_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCatFilter(c.id)}
+                  className={`h-7 px-2 rounded-[6px] text-[12px] font-semibold border cursor-pointer active:scale-[0.97] ${
+                    catFilter === c.id
+                      ? 'bg-[#7C3AED] border-[#A78BFA]/60 text-white'
+                      : 'bg-[#181A29] border-white/[0.08] text-[#94A3B8] hover:text-white'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
             </div>
-          )}
 
-          {/* TAB 3: MOUNT STABLE */}
-          {tab === 'mounts' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              {MOUNTS.map((m) => {
-                const unlocked = ow.unlockedMounts.includes(m.id);
-                const lvl = ow.mountLevels[m.id] ?? 1;
-                const st = getMountStats(m.id, lvl);
-                const active = ow.activeMount === m.id;
-                return (
-                  <div
-                    key={m.id}
-                    className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${
-                      active
-                        ? 'bg-emerald-950/35 border-emerald-400'
-                        : unlocked
-                          ? 'bg-slate-900 border-slate-700'
-                          : 'bg-slate-950 border-slate-800 opacity-80'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-black text-white">{m.name}</h3>
-                        <span
-                          className="w-3.5 h-3.5 rounded-full"
-                          style={{ backgroundColor: m.accentColor }}
-                        />
-                      </div>
-                      <p className="text-xs text-slate-400 mt-1">{m.description}</p>
-                      <div className="mt-3 space-y-1 text-xs">
-                        <div className="flex justify-between text-slate-300">
-                          <span>Move Speed Bonus</span>
-                          <span className="font-bold text-emerald-300">+{st.speedBonusPct}%</span>
-                        </div>
-                        <div className="flex justify-between text-slate-300">
-                          <span>Jump Boost</span>
-                          <span className="font-bold text-sky-300">+{st.jumpBonusPct}%</span>
-                        </div>
-                        <div className="flex justify-between text-slate-300">
-                          <span>Tier</span>
-                          <span className="font-bold text-amber-300">
-                            {unlocked ? `Lv.${lvl}/${m.maxLevel}` : 'Locked'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {unlocked ? (
-                      <div className="flex flex-col gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleMount(m.id)}
-                          className={`w-full py-2 rounded-lg text-xs font-black cursor-pointer ${
-                            active
-                              ? 'bg-rose-700 hover:bg-rose-600 text-white'
-                              : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                          }`}
-                        >
-                          {active ? 'Dismount' : 'Summon Mount'}
-                        </button>
-                        {lvl < m.maxLevel && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpgradeMount(m.id)}
-                            className="w-full py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 text-xs font-black cursor-pointer"
-                          >
-                            Upgrade ({70 + lvl * 55} Coins)
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="text-[11px] font-bold text-amber-300 bg-amber-950/40 border border-amber-500/25 rounded-lg p-2">
-                        Unlock: {m.unlockHint}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* TAB 4: QUESTS & STORY ENDINGS */}
-          {tab === 'quests' && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {OPEN_WORLD_QUESTS.map((q) => {
-                  const rt = ow.quests[q.id];
-                  const isTracked = ow.trackedQuestId === q.id;
-                  return (
-                    <div
-                      key={q.id}
-                      className={`p-3.5 rounded-xl border ${
-                        rt?.status === 'completed'
-                          ? 'bg-emerald-950/25 border-emerald-500/30'
-                          : rt?.status === 'ready_to_turn_in'
-                            ? 'bg-amber-950/35 border-amber-400/70'
-                            : rt
-                              ? 'bg-slate-900 border-sky-500/40'
-                              : 'bg-slate-950/80 border-slate-800 opacity-75'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-black text-white">{q.title}</span>
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-amber-300">
-                          {QUEST_CAT_LABELS[q.category]}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-1">{q.description}</p>
-                      <div className="mt-2 space-y-1">
-                        {q.objectives.map((obj) => {
-                          const cur = rt?.objectiveCounts[obj.id] ?? 0;
-                          return (
-                            <div key={obj.id} className="text-[11px] flex justify-between text-slate-300">
-                              <span>• {obj.label}</span>
-                              <span className={cur >= obj.requiredCount ? 'text-emerald-400 font-bold' : 'text-amber-300'}>
-                                {rt?.status === 'completed' ? 'Done' : `${cur}/${obj.requiredCount}`}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-between text-[11px]">
-                        <span className="text-amber-300 font-bold">
-                          +{q.rewards.xp} XP • +{q.rewards.coins}c
-                        </span>
-                        {rt?.status === 'completed' ? (
-                          <span className="flex items-center gap-1 text-emerald-400 font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Completed
-                          </span>
-                        ) : rt?.status === 'ready_to_turn_in' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleTurnInQuest(q.id)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black cursor-pointer"
-                          >
-                            Claim Reward
-                          </button>
-                        ) : rt ? (
-                          <button
-                            type="button"
-                            onClick={() => handleTrackQuest(q.id)}
-                            className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
-                              isTracked ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-200'
-                            }`}
-                          >
-                            {isTracked ? 'Tracked' : 'Track'}
-                          </button>
-                        ) : (
-                          <span className="text-slate-500">Speak to NPC in {q.regionId.replace('_', ' ')}</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Story Decisions & 4 Endings */}
-              <div className="rounded-xl bg-slate-900/90 border border-amber-500/25 p-4">
-                <h3 className="text-xs font-black uppercase text-amber-300 mb-2 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4" /> Story Endings Unlocked ({ow.unlockedEndings.length}/{STORY_ENDINGS.length})
+            {(catFilter === 'all' || catFilter === 'weapons') && (
+              <div>
+                <h3 className="text-[12px] font-bold uppercase tracking-wider text-[#A78BFA] mb-1.5 flex items-center gap-1.5">
+                  <Swords className="w-3.5 h-3.5" /> Weapons ({save.ownedWeapons.length})
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {STORY_ENDINGS.map((end) => {
-                    const got = ow.unlockedEndings.includes(end.id);
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {save.ownedWeapons.map((wId) => {
+                    const def = WEAPON_BY_ID[wId];
+                    const active = save.equippedWeapon === wId;
                     return (
                       <div
-                        key={end.id}
-                        className={`p-2.5 rounded-lg border text-xs ${
-                          got ? 'bg-amber-950/35 border-amber-400/60' : 'bg-slate-950 border-slate-800 text-slate-500'
-                        }`}
+                        key={wId}
+                        className={`${active ? UI.cardActive : UI.card} p-2 flex items-center justify-between gap-2 min-w-0`}
                       >
-                        <div className="font-black" style={{ color: got ? end.accentColor : '#64748B' }}>
-                          {end.isSecret && !got ? '??? Secret Ending' : end.title}
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-[#F8FAFC] truncate">{def.name}</div>
+                          <div className="text-[12px] text-[#94A3B8] tabular-nums">
+                            Lv.{save.weaponLevels[wId] ?? 1} · {def.baseDamage} DMG
+                          </div>
                         </div>
-                        <div className="text-[10px] mt-0.5">
-                          {got ? end.subtitle : 'Defeat The Shadow King in Shadow Realm'}
+                        <button
+                          type="button"
+                          onClick={() => handleEquipWeapon(wId)}
+                          className={active ? UI.btnSecondarySm : UI.btnPrimaryXs}
+                        >
+                          {active ? 'On' : 'Equip'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {(catFilter === 'all' || catFilter === 'armor') && (
+              <div>
+                <h3 className="text-[12px] font-bold uppercase tracking-wider text-[#38BDF8] mb-1.5 flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5" /> Armor ({ow.ownedArmors.length}/{ARMORS.length})
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {ow.ownedArmors.map((aId) => {
+                    const def = ARMOR_BY_ID[aId];
+                    const lvl = ow.armorLevels[aId] ?? 1;
+                    const st = getArmorStats(aId, lvl);
+                    const active = ow.equippedArmor === aId;
+                    return (
+                      <div
+                        key={aId}
+                        className={`${active ? UI.cardActive : UI.card} p-2 flex items-center justify-between gap-2`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-[#F8FAFC] truncate">
+                            {def.name} <span className="text-[#38BDF8]">Lv.{lvl}</span>
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8] tabular-nums truncate">
+                            DEF {st.defense}% · +{st.bonusHp}HP
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleEquipArmor(aId)}
+                            className={active ? UI.btnSecondarySm : UI.btnPrimaryXs}
+                          >
+                            {active ? 'On' : 'Equip'}
+                          </button>
+                          {lvl < def.maxUpgradeLevel && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpgradeArmor(aId)}
+                              className={UI.btnAccentBlueXs}
+                            >
+                              {55 + lvl * 45}c
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
                   })}
                 </div>
               </div>
+            )}
+
+            {catFilter !== 'weapons' && catFilter !== 'armor' && (
+              <div>
+                <h3 className="text-[12px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
+                  Bag ({bagItems.length})
+                </h3>
+                {bagItems.length === 0 ? (
+                  <div className={`${UI.card} p-3 text-[12px] text-[#94A3B8]`}>
+                    No items in this category yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    {bagItems.map((item) => (
+                      <div key={item.id} className={`${UI.card} p-2 flex items-start justify-between gap-1.5 min-w-0`}>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-[#F8FAFC] flex items-center gap-1.5 truncate">
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                            <span className="truncate">{item.name}</span>
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8] truncate">{item.description}</div>
+                        </div>
+                        <span className="h-[22px] px-1.5 rounded-full bg-[#0E0F1A] text-[12px] font-semibold text-[#38BDF8] tabular-nums shrink-0 inline-flex items-center">
+                          ×{ow.inventory[item.id]}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* CRAFTING FORGE */}
+        {tab === 'crafting' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {CRAFTING_RECIPES.map((recipe) => {
+              const check = canCraftRecipe(save, recipe.id);
+              return (
+                <div key={recipe.id} className={`${UI.card} p-2 flex flex-col justify-between gap-1.5`}>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[#F8FAFC] truncate">{recipe.name}</span>
+                      <span className="text-[12px] text-[#A78BFA] uppercase font-semibold shrink-0">
+                        {recipe.outputCategory}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {Object.entries(recipe.requiredMaterials).map(([matId, need]) => {
+                        const have = ow.inventory[matId] ?? 0;
+                        return (
+                          <span
+                            key={matId}
+                            className={`text-[12px] font-medium px-1.5 rounded bg-[#0E0F1A] border ${
+                              have >= need ? 'border-[#38BDF8]/40 text-[#38BDF8]' : 'border-[#F43F5E]/35 text-[#FDA4AF]'
+                            }`}
+                          >
+                            {ITEM_BY_ID[matId]?.name ?? matId} {have}/{need}
+                          </span>
+                        );
+                      })}
+                      <span className="text-[12px] font-medium px-1.5 rounded bg-[#0E0F1A] border border-white/[0.08] text-[#CBD5E1] tabular-nums">
+                        {recipe.requiredCoins}c{recipe.requiredGems ? ` · ${recipe.requiredGems}g` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`craft-btn-${recipe.id}`}
+                    disabled={!check.canCraft}
+                    onClick={() => handleCraft(recipe.id)}
+                    className={`w-full ${check.canCraft ? UI.btnPrimaryXs : UI.btnDisabledSm}`}
+                  >
+                    {check.canCraft ? `Forge${recipe.outputQty > 1 ? ` ×${recipe.outputQty}` : ''}` : check.reason}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* MOUNTS */}
+        {tab === 'mounts' && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+            {MOUNTS.map((m) => {
+              const unlocked = ow.unlockedMounts.includes(m.id);
+              const lvl = ow.mountLevels[m.id] ?? 1;
+              const st = getMountStats(m.id, lvl);
+              const active = ow.activeMount === m.id;
+              return (
+                <div
+                  key={m.id}
+                  className={`${active ? UI.cardActive : UI.card} p-2 flex flex-col justify-between gap-2 ${
+                    !unlocked ? 'opacity-65' : ''
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <h3 className="text-[13px] font-semibold text-[#F8FAFC] truncate">{m.name}</h3>
+                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: m.accentColor }} />
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-[12px] text-[#CBD5E1] tabular-nums">
+                      <span className="text-[#38BDF8]">+{st.speedBonusPct}% SPD</span>
+                      <span className="text-[#A78BFA]">+{st.jumpBonusPct}% JMP</span>
+                    </div>
+                    <div className="text-[12px] text-[#94A3B8] mt-0.5 tabular-nums">
+                      {unlocked ? `Lv.${lvl}/${m.maxLevel}` : m.unlockHint}
+                    </div>
+                  </div>
+
+                  {unlocked && (
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMount(m.id)}
+                        className={`flex-1 ${active ? UI.btnDangerSm : UI.btnPrimaryXs}`}
+                      >
+                        {active ? 'Dismiss' : 'Summon'}
+                      </button>
+                      {lvl < m.maxLevel && (
+                        <button
+                          type="button"
+                          onClick={() => handleUpgradeMount(m.id)}
+                          className={UI.btnAccentBlueXs}
+                        >
+                          {70 + lvl * 55}c
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* QUESTS */}
+        {tab === 'quests' && (
+          <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {OPEN_WORLD_QUESTS.map((q) => {
+                const rt = ow.quests[q.id];
+                const isTracked = ow.trackedQuestId === q.id;
+                return (
+                  <div
+                    key={q.id}
+                    className={`${rt?.status === 'ready_to_turn_in' ? UI.cardActive : UI.card} p-2 flex flex-col justify-between gap-1.5`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-semibold text-[#F8FAFC] truncate">{q.title}</span>
+                        <span className="text-[12px] font-semibold text-[#A78BFA] shrink-0">
+                          {QUEST_CAT_LABELS[q.category]}
+                        </span>
+                      </div>
+                      <div className="mt-1 space-y-0.5">
+                        {q.objectives.map((obj) => {
+                          const cur = rt?.objectiveCounts[obj.id] ?? 0;
+                          return (
+                            <div key={obj.id} className="text-[12px] flex justify-between gap-2 text-[#CBD5E1]">
+                              <span className="truncate">{obj.label}</span>
+                              <span className={cur >= obj.requiredCount ? 'text-[#38BDF8] font-semibold shrink-0' : 'text-[#94A3B8] shrink-0'}>
+                                {rt?.status === 'completed' ? '✓' : `${cur}/${obj.requiredCount}`}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06] text-[12px]">
+                      <span className="text-[#CBD5E1] tabular-nums">+{q.rewards.xp} XP · +{q.rewards.coins}c</span>
+                      {rt?.status === 'completed' ? (
+                        <span className="flex items-center gap-1 text-[#38BDF8] font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Done
+                        </span>
+                      ) : rt?.status === 'ready_to_turn_in' ? (
+                        <button type="button" onClick={() => handleTurnInQuest(q.id)} className={UI.btnPrimaryXs}>
+                          Claim
+                        </button>
+                      ) : rt ? (
+                        <button
+                          type="button"
+                          onClick={() => handleTrackQuest(q.id)}
+                          className={isTracked ? UI.btnAccentBlueXs : UI.btnSecondarySm}
+                        >
+                          {isTracked ? 'Tracked' : 'Track'}
+                        </button>
+                      ) : (
+                        <span className="text-[#64748B] truncate">{q.regionId.replace('_', ' ')}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </div>
+
+            <div className={`${UI.card} p-2`}>
+              <div className="text-[12px] font-semibold text-[#A78BFA] mb-1.5 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                Endings ({ow.unlockedEndings.length}/{STORY_ENDINGS.length})
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {STORY_ENDINGS.map((end) => {
+                  const got = ow.unlockedEndings.includes(end.id);
+                  return (
+                    <div
+                      key={end.id}
+                      className={`p-1.5 rounded-[8px] border text-[12px] ${
+                        got ? 'bg-[#1D1C31] border-[#7C3AED]/55 text-[#F8FAFC]' : 'bg-[#0E0F1A] border-white/[0.06] text-[#64748B]'
+                      }`}
+                    >
+                      <div className="font-semibold truncate">{end.isSecret && !got ? '???' : end.title}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </ModalShell>
   );
 };

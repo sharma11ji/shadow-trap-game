@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Check, Copy, Download, RotateCcw, Save, Upload, X } from 'lucide-react';
+import { Check, Copy, Download, RotateCcw, Save, Upload } from 'lucide-react';
 import { SKINS, TOTAL_LEVELS } from '../game/constants';
 import { exportSaveCode, importSaveCode } from '../game/storage';
 import type { SaveData } from '../game/types';
+import { ModalShell } from './ModalShell';
+import { UI } from './uiTokens';
 
 interface SaveProgressModalProps {
   save: SaveData;
@@ -62,115 +64,123 @@ export const SaveProgressModal: React.FC<SaveProgressModalProps> = ({
     setImportInput('');
     setImportStatus({
       type: 'ok',
-      text: hi ? 'प्रोग्रेस सफलतापूर्वक लोड हो गई!' : 'Progress restored successfully!',
+      text: hi ? 'प्रोग्रेस लोड हो गई!' : 'Progress restored!',
     });
   };
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4 bg-[#050A0F]/88"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Save Progress"
+    <ModalShell
+      title={hi ? 'सेव बैकअप' : 'Save Progress'}
+      ariaLabel="Save Progress"
+      maxWidthClass="max-w-[780px]"
+      closeLabel="Close save progress"
+      headerRight={
+        <span className={`${UI.chip} text-[#94A3B8]`}>{formattedTime}</span>
+      }
+      onClose={onClose}
     >
-      <div className="w-full max-w-xl max-h-[92dvh] flex flex-col bg-[#0C1720] border border-[#263E4D] rounded-xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#1D313E]">
-          <div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC] tracking-wide">
-              {hi ? 'प्रोग्रेस सेव और बैकअप' : 'Save Progress & Backup'}
-            </h2>
-            <p className="text-xs text-[#94A9B8] mt-0.5 tabular-nums">
-              {hi ? `अंतिम सेव: ${formattedTime} · ऑफ़लाइन सुरक्षित` : `Last saved: ${formattedTime} · Offline local storage`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close save progress"
-            className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#132430] hover:bg-[#1B3343] text-[#CBD5E1] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
-          {/* Campaign Summary Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-lg bg-[#101F2A] border border-[#213847]">
-              <div className="text-[11px] text-[#8DA4B4]">{hi ? 'लेवल पूर्ण' : 'Levels'}</div>
-              <div className="text-lg font-bold text-[#F8FAFC] tabular-nums">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {/* Left: Stats & Manual Save */}
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
+            <div className={`${UI.card} p-2 text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'लेवल पूर्ण' : 'Levels'}</div>
+              <div className="font-display text-[16px] font-bold text-[#F8FAFC] tabular-nums">
                 {completedCount}/{TOTAL_LEVELS}
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-[#101F2A] border border-[#213847]">
-              <div className="text-[11px] text-[#8DA4B4]">{hi ? 'बॉस हराए' : 'Bosses'}</div>
-              <div className="text-lg font-bold text-[#FB7185] tabular-nums">
+            <div className={`${UI.card} p-2 text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'बॉस' : 'Bosses'}</div>
+              <div className="font-display text-[16px] font-bold text-[#A78BFA] tabular-nums">
                 {save.bossesDefeated.length}/5
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-[#101F2A] border border-[#213847]">
-              <div className="text-[11px] text-[#8DA4B4]">{hi ? 'कैरेक्टर' : 'Heroes'}</div>
-              <div className="text-lg font-bold text-[#6EE7B7] tabular-nums">
+            <div className={`${UI.card} p-2 text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'स्किन' : 'Skins'}</div>
+              <div className="font-display text-[16px] font-bold text-[#38BDF8] tabular-nums">
                 {save.ownedSkins.length}/{SKINS.length}
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-[#101F2A] border border-[#213847]">
-              <div className="text-[11px] text-[#8DA4B4]">{hi ? 'डेली स्ट्रीक' : 'Daily Streak'}</div>
-              <div className="text-lg font-bold text-[#FDE68A] tabular-nums">
+            <div className={`${UI.card} p-2 text-center`}>
+              <div className="text-[12px] text-[#94A3B8]">{hi ? 'स्ट्रीक' : 'Streak'}</div>
+              <div className="font-display text-[16px] font-bold text-[#F8FAFC] tabular-nums">
                 {save.dailyStreak}
               </div>
             </div>
           </div>
 
-          {/* Instant Manual Save */}
-          <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-[#11232E] border border-[#243E4F]">
-            <div className="text-xs text-[#C7D7E2]">
-              {hi
-                ? 'आपकी प्रोग्रेस हर लेवल के बाद अपने-आप सेव होती है।'
-                : 'Your campaign auto-saves offline after every level, boss, and unlock.'}
-            </div>
-            <button
-              type="button"
-              onClick={handleSaveClick}
-              className="px-4 py-2 rounded-lg bg-[#F4B942] hover:bg-[#FACC5A] text-[#091117] font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
-            >
-              {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-              <span>{savedNotice ? (hi ? 'सेव हो गया!' : 'Saved!') : hi ? 'अभी सेव करें' : 'Save Now'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleSaveClick}
+            className={`${UI.btnPrimary} h-9 w-full`}
+          >
+            {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            <span>{savedNotice ? (hi ? 'सेव हो गया!' : 'Saved!') : hi ? 'अभी सेव करें' : 'Save Now'}</span>
+          </button>
 
-          {/* Export Save Code */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="export-save-code" className="text-xs font-semibold text-[#D6E3EB] flex items-center gap-1.5">
-                <Download className="w-3.5 h-3.5 text-[#F4B942]" />
-                <span>{hi ? 'बैकअप कोड (Export Save Code)' : 'Backup Save Code (Export)'}</span>
+          <div className={`${UI.card} p-2 flex items-center justify-between gap-2`}>
+            <span className="text-[12px] text-[#94A3B8] truncate">
+              {confirmReset
+                ? hi
+                  ? 'सब डेटा मिटाएँ?'
+                  : 'Erase all local progress?'
+                : hi
+                  ? 'नई शुरुआत के लिए'
+                  : 'Reset local save'}
+            </span>
+            {confirmReset ? (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button type="button" onClick={() => setConfirmReset(false)} className={UI.btnSecondarySm}>
+                  {hi ? 'नहीं' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetProgress();
+                    setConfirmReset(false);
+                  }}
+                  className={UI.btnDangerSm}
+                >
+                  {hi ? 'हाँ' : 'Reset'}
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirmReset(true)} className={UI.btnDangerSm}>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{hi ? 'रीसेट' : 'Reset'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Export & Import */}
+        <div className="flex flex-col gap-2">
+          <div className={`${UI.card} p-2 flex flex-col gap-1.5`}>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="export-save-code" className="text-[12px] font-semibold text-[#F8FAFC] flex items-center gap-1.5">
+                <Download className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <span>{hi ? 'बैकअप कोड' : 'Export Code'}</span>
               </label>
-              <button
-                type="button"
-                onClick={handleCopyCode}
-                className="text-xs font-semibold text-[#F4B942] hover:text-[#FEF08A] flex items-center gap-1 cursor-pointer"
-              >
-                {copiedNotice ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedNotice ? (hi ? 'कॉपी हो गया' : 'Copied') : hi ? 'कॉपी करें' : 'Copy Code'}</span>
+              <button type="button" onClick={handleCopyCode} className={UI.btnSecondarySm}>
+                {copiedNotice ? <Check className="w-3.5 h-3.5 text-[#38BDF8]" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedNotice ? (hi ? 'कॉपी' : 'Copied') : hi ? 'कॉपी' : 'Copy'}</span>
               </button>
             </div>
             <textarea
               id="export-save-code"
               readOnly
-              rows={2}
+              rows={3}
               value={exportCode}
-              className="w-full p-2.5 rounded-lg bg-[#081016] border border-[#1E3340] text-[11px] font-mono text-[#94AAB8] resize-none focus:outline-none"
+              className="w-full p-2 rounded-[8px] bg-[#0D0E18] border border-white/[0.08] text-[12px] font-mono text-[#94A3B8] resize-none focus:outline-none"
             />
           </div>
 
-          {/* Import Save Code */}
-          <div>
-            <label htmlFor="import-save-code" className="text-xs font-semibold text-[#D6E3EB] flex items-center gap-1.5 mb-1.5">
-              <Upload className="w-3.5 h-3.5 text-[#6EE7B7]" />
-              <span>{hi ? 'सेव कोड रीस्टोर करें (Import)' : 'Restore Save Code (Import)'}</span>
+          <div className={`${UI.card} p-2 flex flex-col gap-1.5`}>
+            <label htmlFor="import-save-code" className="text-[12px] font-semibold text-[#F8FAFC] flex items-center gap-1.5">
+              <Upload className="w-3.5 h-3.5 text-[#A78BFA]" />
+              <span>{hi ? 'कोड रीस्टोर' : 'Import Code'}</span>
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <input
                 id="import-save-code"
                 type="text"
@@ -179,72 +189,25 @@ export const SaveProgressModal: React.FC<SaveProgressModalProps> = ({
                   setImportInput(e.target.value);
                   setImportStatus(null);
                 }}
-                placeholder={hi ? 'यहाँ बैकअप कोड पेस्ट करें...' : 'Paste SHADOW TRAP backup code here...'}
-                className="flex-1 px-3 py-2 rounded-lg bg-[#081016] border border-[#1E3340] text-xs font-mono text-[#EEF3F6] placeholder-[#5B7282] focus:outline-none focus:border-[#F4B942]"
+                placeholder={hi ? 'कोड पेस्ट करें...' : 'Paste backup code...'}
+                className="flex-1 min-w-0 h-8 px-2.5 rounded-[8px] bg-[#0D0E18] border border-white/[0.08] text-[12px] font-mono text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#7C3AED]"
               />
-              <button
-                type="button"
-                onClick={handleImportSubmit}
-                className="px-4 py-2 rounded-lg bg-[#162C3A] hover:bg-[#1F3B4D] border border-[#2C4B5E] text-[#E6EFF4] font-semibold text-xs cursor-pointer whitespace-nowrap"
-              >
-                {hi ? 'लोड करें' : 'Restore'}
+              <button type="button" onClick={handleImportSubmit} className={UI.btnAccentBlueXs}>
+                {hi ? 'लोड' : 'Restore'}
               </button>
             </div>
             {importStatus && (
               <p
-                className={`mt-1.5 text-xs font-semibold ${
-                  importStatus.type === 'ok' ? 'text-[#6EE7B7]' : 'text-[#FDA4AF]'
+                className={`text-[12px] font-semibold ${
+                  importStatus.type === 'ok' ? 'text-[#38BDF8]' : 'text-[#FDA4AF]'
                 }`}
               >
                 {importStatus.text}
               </p>
             )}
           </div>
-
-          {/* Guarded Two-Step Reset */}
-          <div className="pt-3 border-t border-[#1D313E] flex items-center justify-between gap-3">
-            <span className="text-xs text-[#8DA4B4]">
-              {confirmReset
-                ? hi
-                  ? 'क्या आप पक्का सभी प्रोग्रेस मिटाना चाहते हैं?'
-                  : 'Are you sure? This erases all unlocked levels & coins.'
-                : hi
-                  ? 'नई शुरुआत के लिए डेटा रीसेट करें'
-                  : 'Erase local save to start a fresh campaign'}
-            </span>
-            {confirmReset ? (
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-3 py-1.5 rounded-lg bg-[#142532] text-xs text-[#CBD5E1] cursor-pointer"
-                >
-                  {hi ? 'रद्द करें' : 'Cancel'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetProgress();
-                    setConfirmReset(false);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-[#BE123C] hover:bg-[#E11D48] text-xs font-bold text-white cursor-pointer"
-                >
-                  {hi ? 'हाँ, मिटाएँ' : 'Confirm Reset'}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#24131D] hover:bg-[#361A2A] border border-[#5B2236] text-[#FDA4AF] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{hi ? 'प्रोग्रेस रीसेट' : 'Reset Save'}</span>
-              </button>
-            )}
-          </div>
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };

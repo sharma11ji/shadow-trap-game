@@ -9,7 +9,6 @@ import {
   LogOut,
   Play,
   User,
-  X,
 } from 'lucide-react';
 import { SKIN_BY_ID } from '../game/constants';
 import type { PlayerAccountProfile } from '../game/onlineTypes';
@@ -18,7 +17,7 @@ import {
   getXpForNextLevel,
   isSkillNodeUnlocked,
 } from '../game/storage';
-import type { SaveData, SkillBranch, SkillNodeId, StoryChapterDef } from '../game/types';
+import type { SaveData, SkillNodeId, StoryChapterDef } from '../game/types';
 import {
   getPlayerRank,
   SECRET_BOSS_DIALOGUE,
@@ -27,6 +26,7 @@ import {
 } from '../game/v3data';
 import type { AuthenticatedPlayer } from '../services/authSession';
 import { SkinPortrait } from './GameIcons';
+import { CurrencyChips, ModalShell, type ModalTabItem } from './ModalShell';
 import { UI } from './uiTokens';
 
 type ProfileTab = 'stats' | 'skills' | 'story';
@@ -69,18 +69,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     firebaseUser?.email?.split('@')[0] ||
     (hi ? rank.hindiTitle : rank.title);
 
-  const branches: Array<{ id: SkillBranch; title: string; titleHi: string }> = [
-    { id: 'blade', title: 'Blade', titleHi: 'खड्ग' },
-    { id: 'shadow', title: 'Shadow', titleHi: 'छाया' },
-    { id: 'survival', title: 'Vitality', titleHi: 'संकल्प' },
-  ];
-
-  const tabs: Array<{ id: ProfileTab; label: string; labelHi: string; icon: React.ReactNode }> = [
-    { id: 'stats', label: 'Overview', labelHi: 'प्रोफ़ाइल', icon: <User className="w-4 h-4" /> },
-    { id: 'skills', label: 'Skills', labelHi: 'स्किल्स', icon: <GitBranch className="w-4 h-4" /> },
-    { id: 'story', label: 'Story', labelHi: 'कहानी', icon: <BookOpen className="w-4 h-4" /> },
-  ];
-
   const handleLogoutClick = async () => {
     if (!onSignOut || signingOut) return;
     setSigningOut(true);
@@ -92,250 +80,238 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     }
   };
 
+  const tabs: ModalTabItem[] = [
+    { id: 'stats', label: hi ? 'प्रोफ़ाइल' : 'Overview', icon: <User className="w-4 h-4" />, testId: 'profile-tab-stats' },
+    { id: 'skills', label: hi ? 'स्किल्स' : 'Skills', icon: <GitBranch className="w-4 h-4" />, testId: 'profile-tab-skills' },
+    { id: 'story', label: hi ? 'कहानी' : 'Story', icon: <BookOpen className="w-4 h-4" />, testId: 'profile-tab-story' },
+    {
+      id: 'awards',
+      label: hi ? 'पुरस्कार' : 'Awards',
+      icon: <Award className="w-4 h-4 text-[#A78BFA]" />,
+      onClick: () => {
+        onClose();
+        onOpenAchievements();
+      },
+    },
+    {
+      id: 'cloud',
+      label: hi ? 'क्लाउड' : 'Cloud',
+      icon: <Globe className="w-4 h-4 text-[#38BDF8]" />,
+      testId: 'open-account-btn',
+      onClick: () => {
+        onClose();
+        onOpenOnlineAccount();
+      },
+    },
+  ];
+
+  if (onSignOut && firebaseUser) {
+    tabs.push({
+      id: 'logout',
+      label: signingOut ? (hi ? 'रुको...' : 'Exit...') : hi ? 'लॉगआउट' : 'Log Out',
+      icon: <LogOut className="w-4 h-4" />,
+      tone: 'danger',
+      disabled: signingOut,
+      testId: 'profile-signout-btn',
+      onClick: () => void handleLogoutClick(),
+    });
+  }
+
   return (
-    <div
-      className={UI.backdrop}
-      role="dialog"
-      aria-modal="true"
-      aria-label={hi ? 'प्रोफ़ाइल' : 'Profile'}
-      data-testid="profile-modal"
+    <ModalShell
+      title={hi ? 'प्रोफ़ाइल' : 'Profile'}
+      ariaLabel={hi ? 'प्रोफ़ाइल' : 'Profile'}
+      testId="profile-modal"
+      maxWidthClass="max-w-[860px]"
+      closeLabel={hi ? 'बंद करें' : 'Close profile'}
+      headerRight={<CurrencyChips coins={save.totalCoins} gems={save.totalGems} />}
+      tabs={tabs}
+      activeTabId={activeTab}
+      onSelectTab={(id) => setActiveTab(id as ProfileTab)}
+      onClose={onClose}
     >
-      <div className={`${UI.panel} max-w-3xl max-h-[92dvh]`}>
-        {/* Header */}
-        <div className={UI.panelHeader}>
-          <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#F8FAFC]">
-            {hi ? 'प्रोफ़ाइल' : 'Profile'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={hi ? 'बंद करें' : 'Close profile'}
-            className={UI.btnIcon}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="px-4 sm:px-6 py-2.5 sm:py-3 border-b border-white/[0.06] bg-[#0F101A] flex items-center justify-between gap-2 overflow-x-auto">
-          <div className={UI.tabTrack} role="tablist">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                data-testid={`profile-tab-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                className={activeTab === tab.id ? UI.tabActive : UI.tabIdle}
-              >
-                {tab.icon}
-                <span>{hi ? tab.labelHi : tab.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAchievements();
-              }}
-              className={UI.btnSecondarySm}
-            >
-              <Award className="w-3.5 h-3.5 text-[#A78BFA]" />
-              <span>{hi ? 'पुरस्कार' : 'Awards'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="open-account-btn"
-              onClick={() => {
-                onClose();
-                onOpenOnlineAccount();
-              }}
-              className={UI.btnSecondarySm}
-            >
-              <Globe className="w-3.5 h-3.5 text-[#38BDF8]" />
-              <span>{hi ? 'क्लाउड' : 'Cloud'}</span>
-            </button>
-            {onSignOut && firebaseUser && (
-              <button
-                type="button"
-                disabled={signingOut}
-                data-testid="profile-signout-btn"
-                onClick={() => void handleLogoutClick()}
-                className={`${UI.btnSecondarySm} text-rose-300 hover:text-rose-200 border-rose-500/25`}
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>{signingOut ? (hi ? 'लॉगआउट...' : 'Signing out...') : hi ? 'लॉगआउट' : 'Log Out'}</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="p-3.5 sm:p-5 overflow-y-auto flex-1">
-          {activeTab === 'stats' && (
-            <div className="flex flex-col gap-3.5">
-              {/* Hero Summary Row */}
-              <div className={`${UI.card} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#10111C] flex items-center justify-center shrink-0">
-                    <SkinPortrait skin={skin} size={52} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] truncate">
-                      {displayName}
-                    </div>
-                    {firebaseUser?.email && (
-                      <div className="text-[11px] text-[#38BDF8] truncate mt-0.5">
-                        {firebaseUser.email}
-                      </div>
-                    )}
-                    <div className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
-                      Lv.{save.playerLevel} · {totalStars} ★ · {save.xp}/{xpNeeded} XP
-                    </div>
-                  </div>
+      {/* Overview in 2 columns (avatar & stats left, progress right) */}
+      {activeTab === 'stats' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className={`${UI.card} p-2.5 flex flex-col gap-2.5`}>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-12 h-12 rounded-[10px] bg-[#0E0F1A] border border-white/[0.06] flex items-center justify-center shrink-0">
+                <SkinPortrait skin={skin} size={42} />
+              </div>
+              <div className="min-w-0">
+                <div className="font-display text-[15px] font-bold text-[#F8FAFC] truncate">
+                  {displayName}
                 </div>
-
-                <div className="w-full sm:w-52 shrink-0">
-                  <div className="h-2 rounded-full bg-[#0E0F18] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#7C3AED] transition-all"
-                      style={{ width: `${xpPct}%` }}
-                    />
-                  </div>
+                {firebaseUser?.email && (
+                  <div className="text-[12px] text-[#38BDF8] truncate">{firebaseUser.email}</div>
+                )}
+                <div className="text-[12px] text-[#94A3B8] tabular-nums">
+                  {hi ? rank.hindiTitle : rank.title} · Lv.{save.playerLevel}
                 </div>
               </div>
+            </div>
 
-              {/* Essential Stats Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { label: hi ? 'लेवल पूर्ण' : 'Levels', value: Object.keys(save.completedLevels).length },
-                  { label: hi ? 'बॉस पराजित' : 'Bosses', value: save.bossesDefeated.length },
-                  { label: hi ? 'शत्रु पराजित' : 'Defeated', value: save.stats.enemiesDefeated },
-                  { label: hi ? 'सर्वोच्च कॉम्बो' : 'Max Combo', value: `${save.stats.maxCombo}×` },
-                ].map((stat) => (
-                  <div key={stat.label} className={`${UI.card} p-3 text-center`}>
-                    <div className="text-xs text-[#94A3B8]">{stat.label}</div>
-                    <div className="font-display text-xl font-bold text-[#F8FAFC] tabular-nums mt-0.5">
-                      {stat.value}
-                    </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { label: hi ? 'लेवल पूर्ण' : 'Levels', value: Object.keys(save.completedLevels).length },
+                { label: hi ? 'बॉस पराजित' : 'Bosses', value: save.bossesDefeated.length },
+                { label: hi ? 'शत्रु पराजित' : 'Defeated', value: save.stats.enemiesDefeated },
+                { label: hi ? 'कॉम्बो' : 'Max Combo', value: `${save.stats.maxCombo}×` },
+              ].map((stat) => (
+                <div key={stat.label} className="p-2 rounded-[8px] bg-[#0E0F1A] border border-white/[0.06] text-center">
+                  <div className="text-[12px] text-[#94A3B8] truncate">{stat.label}</div>
+                  <div className="font-display text-[16px] font-bold text-[#F8FAFC] tabular-nums">
+                    {stat.value}
                   </div>
-                ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={`${UI.card} p-2.5 flex flex-col justify-between gap-2.5`}>
+            <div>
+              <div className="flex items-center justify-between text-[13px] font-semibold text-[#F8FAFC]">
+                <span>{hi ? 'रैंक प्रगति' : 'Progress'}</span>
+                <span className="text-[#38BDF8] tabular-nums">Lv.{save.playerLevel}</span>
+              </div>
+              <div className="text-[12px] text-[#94A3B8] tabular-nums mt-0.5">
+                {save.xp} / {xpNeeded} XP ({xpPct}%)
+              </div>
+              <div className="h-2 rounded-full bg-[#0E0F1A] overflow-hidden mt-1.5">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#38BDF8] transition-all"
+                  style={{ width: `${xpPct}%` }}
+                />
               </div>
             </div>
-          )}
 
-          {activeTab === 'skills' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {branches.map((branch) => {
-                const nodes = SKILL_NODES.filter((n) => n.branch === branch.id).sort(
-                  (a, b) => a.tier - b.tier,
-                );
-                return (
-                  <div key={branch.id} className="flex flex-col gap-2.5">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] px-1">
-                      {hi ? branch.titleHi : branch.title}
-                    </div>
-                    {nodes.map((node) => {
-                      const current = save.skillTree[node.id] ?? 0;
-                      const unlocked = isSkillNodeUnlocked(save, node.id);
-                      const maxed = current >= node.maxLevel;
-                      const coinCost = node.costCoins + current * 30;
-                      const gemCost = node.costGems + current;
-                      const canBuy =
-                        unlocked && !maxed && save.totalCoins >= coinCost && save.totalGems >= gemCost;
-
-                      return (
-                        <div
-                          key={node.id}
-                          data-testid={`skill-node-${node.id}`}
-                          className={`${maxed ? UI.cardActive : UI.card} p-3.5 flex flex-col gap-2.5`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-[#F8FAFC]">
-                              {hi ? node.hindiName : node.name}
-                            </span>
-                            <span className="text-xs font-semibold text-[#38BDF8] tabular-nums">
-                              {current}/{node.maxLevel}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={!canBuy}
-                            onClick={() => onPurchaseSkillNode(node.id)}
-                            className={`w-full ${
-                              maxed
-                                ? UI.btnSecondarySm
-                                : canBuy
-                                  ? UI.btnPrimarySm
-                                  : UI.btnDisabledSm
-                            }`}
-                          >
-                            {maxed ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-[#38BDF8]" />
-                                <span>MAX</span>
-                              </>
-                            ) : !unlocked ? (
-                              <>
-                                <Lock className="w-3.5 h-3.5" />
-                                <span>{hi ? 'लॉक' : 'Locked'}</span>
-                              </>
-                            ) : (
-                              <span>
-                                {coinCost}c · {gemCost}g
-                              </span>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="p-2 rounded-[8px] bg-[#0E0F1A] border border-white/[0.06]">
+                <div className="text-[12px] text-[#94A3B8]">{hi ? 'कुल सितारे' : 'Total Stars'}</div>
+                <div className="text-[15px] font-bold text-[#38BDF8] tabular-nums">{totalStars} ★</div>
+              </div>
+              <div className="p-2 rounded-[8px] bg-[#0E0F1A] border border-white/[0.06]">
+                <div className="text-[12px] text-[#94A3B8]">{hi ? 'अनलॉक स्किन' : 'Skins'}</div>
+                <div className="text-[15px] font-bold text-[#A78BFA] tabular-nums">{save.ownedSkins.length}</div>
+              </div>
+              <div className="p-2 rounded-[8px] bg-[#0E0F1A] border border-white/[0.06]">
+                <div className="text-[12px] text-[#94A3B8]">{hi ? 'उपलब्धियाँ' : 'Awards'}</div>
+                <div className="text-[15px] font-bold text-[#F8FAFC] tabular-nums">
+                  {save.unlockedAchievements.length}
+                </div>
+              </div>
+              <div className="p-2 rounded-[8px] bg-[#0E0F1A] border border-white/[0.06]">
+                <div className="text-[12px] text-[#94A3B8]">{hi ? 'अस्त्र' : 'Weapons'}</div>
+                <div className="text-[15px] font-bold text-[#F8FAFC] tabular-nums">
+                  {save.ownedWeapons.length}
+                </div>
+              </div>
             </div>
-          )}
-
-          {activeTab === 'story' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[...STORY_CHAPTERS, SECRET_BOSS_DIALOGUE].map((ch) => {
-                const reached =
-                  ch.chapterNumber === 6
-                    ? save.secretBossDefeated || save.storyChaptersSeen.includes(6)
-                    : save.unlockedLevel >= ch.triggerLevel ||
-                      save.storyChaptersSeen.includes(ch.chapterNumber);
-                return (
-                  <div
-                    key={ch.chapterNumber}
-                    className={`${UI.card} p-4 flex items-center justify-between gap-3`}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F8FAFC] truncate">
-                        {hi ? ch.hindiTitle : ch.title}
-                      </div>
-                      <div className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
-                        {hi ? `लेवल ${ch.triggerLevel}` : `Level ${ch.triggerLevel}`}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!reached}
-                      onClick={() => onReplayStoryChapter(ch)}
-                      className={reached ? UI.btnSecondarySm : UI.btnDisabledSm}
-                    >
-                      {reached ? <Play className="w-3.5 h-3.5 text-[#38BDF8]" /> : <Lock className="w-3.5 h-3.5" />}
-                      <span>{reached ? (hi ? 'देखें' : 'Play') : hi ? 'लॉक' : 'Locked'}</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* Skills in 2 columns */}
+      {activeTab === 'skills' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {SKILL_NODES.map((node) => {
+            const current = save.skillTree[node.id] ?? 0;
+            const unlocked = isSkillNodeUnlocked(save, node.id);
+            const maxed = current >= node.maxLevel;
+            const coinCost = node.costCoins + current * 30;
+            const gemCost = node.costGems + current;
+            const canBuy =
+              unlocked && !maxed && save.totalCoins >= coinCost && save.totalGems >= gemCost;
+
+            return (
+              <div
+                key={node.id}
+                data-testid={`skill-node-${node.id}`}
+                className={`${maxed ? UI.cardActive : UI.card} p-2 flex items-center justify-between gap-2 min-w-0`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] font-semibold text-[#F8FAFC] truncate">
+                      {hi ? node.hindiName : node.name}
+                    </span>
+                    <span className="text-[12px] font-semibold text-[#38BDF8] tabular-nums shrink-0">
+                      {current}/{node.maxLevel}
+                    </span>
+                  </div>
+                  <div className="text-[12px] text-[#94A3B8] capitalize truncate">
+                    {node.branch} · T{node.tier}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canBuy}
+                  onClick={() => onPurchaseSkillNode(node.id)}
+                  className={
+                    maxed
+                      ? UI.btnSecondarySm
+                      : canBuy
+                        ? UI.btnPrimaryXs
+                        : UI.btnDisabledSm
+                  }
+                >
+                  {maxed ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>MAX</span>
+                    </>
+                  ) : !unlocked ? (
+                    <>
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>{hi ? 'लॉक' : 'Lock'}</span>
+                    </>
+                  ) : (
+                    <span className="tabular-nums">
+                      {coinCost}c·{gemCost}g
+                    </span>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Story in 2 columns */}
+      {activeTab === 'story' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {[...STORY_CHAPTERS, SECRET_BOSS_DIALOGUE].map((ch) => {
+            const reached =
+              ch.chapterNumber === 6
+                ? save.secretBossDefeated || save.storyChaptersSeen.includes(6)
+                : save.unlockedLevel >= ch.triggerLevel ||
+                  save.storyChaptersSeen.includes(ch.chapterNumber);
+            return (
+              <div
+                key={ch.chapterNumber}
+                className={`${UI.card} p-2 flex items-center justify-between gap-2 min-w-0`}
+              >
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold text-[#F8FAFC] truncate">
+                    {hi ? ch.hindiTitle : ch.title}
+                  </div>
+                  <div className="text-[12px] text-[#94A3B8] tabular-nums">
+                    {hi ? `लेवल ${ch.triggerLevel}` : `Lv.${ch.triggerLevel}`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!reached}
+                  onClick={() => onReplayStoryChapter(ch)}
+                  className={reached ? UI.btnSecondarySm : UI.btnDisabledSm}
+                >
+                  {reached ? <Play className="w-3.5 h-3.5 text-[#38BDF8]" /> : <Lock className="w-3.5 h-3.5" />}
+                  <span>{reached ? (hi ? 'देखें' : 'Play') : hi ? 'लॉक' : 'Locked'}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </ModalShell>
   );
 };
